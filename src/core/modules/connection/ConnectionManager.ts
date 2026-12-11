@@ -847,6 +847,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
             );
         } finally {
             finishCreation();
+            this.wakeLeaseWaiters();
         }
     }
 
@@ -1093,109 +1094,70 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         }
     }
 
-    /**
-     * Waits for a connection to become available in the pool, with a timeout.
-     * @private
-     * @async
-     * @returns {Promise<JDBCConnection>} A promise that resolves with an available JDBC connection.
-     * @throws {ConnectionTimeoutError} If the wait times out.
-     * @throws {ConnectionError} If the manager is destroyed while waiting.
-     */
+    /** Pending lease requests, in arrival order. */
+    private readonly leaseWaiters = new Set<() => void>();
+
+    /** Start one replacement for queued callers when an invalid session leaves the pool. */
+    private replaceForWaiters(): void {
+        if (this.destroyed || !this.leaseWaiters.size || !this.config ||
+            this.connectionPool.size + Math.max(this.pendingCreations, this.pendingCreationCompletions.size) >= this.config.maxPoolSize) return;
+        this.pendingCreations++;
+        void this.createRealPoolConnection().then(() => this.wakeLeaseWaiters(), error => {
+            this.logger.warn('Failed to replace connection for queued requests', { error });
+        }).finally(() => { this.pendingCreations--; });
+    }
+
+    /** Offer the oldest pending request the next available connection. */
+    private wakeLeaseWaiters(): void {
+        for (const waiter of this.leaseWaiters) waiter();
+    }
+
+    /** Request a lease with a deadline and wake immediately when pool capacity changes. */
     private async waitForAvailableJDBCConnection(): Promise<JDBCConnection> {
-        const timeoutMs = this.config?.timeoutMs || 15000; // Use config or default to 15 seconds
-        const startTime = Date.now();
-
-        this.logger.debug('Waiting for available JDBC connection', {
-            operation: 'wait-connection',
-            timeoutMs,
-            poolSize: this.connectionPool.size,
-            maxPoolSize: this.config?.maxPoolSize
-        });
-
+        const timeoutMs = this.config?.timeoutMs || 15000;
+        const start = Date.now();
         return new Promise((resolve, reject) => {
-            let timeoutHandle: NodeJS.Timeout;
-            let checkInterval: NodeJS.Timeout;
-
             const cleanup = () => {
-                if (checkInterval) clearInterval(checkInterval);
-                if (timeoutHandle) clearTimeout(timeoutHandle);
+                clearTimeout(timer);
+                this.leaseWaiters.delete(check);
             };
-
-            const checkForConnection = () => {
-                // Check if we're destroyed
+            const expire = () => {
+                cleanup();
+                this.reportStaleConnections();
+                this.triggerAutoReconnection('connection-wait-timeout', {
+                    timeoutMs, poolSize: this.connectionPool.size, maxPoolSize: this.config?.maxPoolSize
+                }).catch(() => {});
+                reject(new PoolExhaustedError(timeoutMs, this.connectionPool.size, this.config?.maxPoolSize || 0, {
+                    reservedConnections: Array.from(this.connectionPool.values()).filter(c => c.isReserved).length
+                }));
+                this.wakeLeaseWaiters();
+            };
+            const check = () => {
                 if (this.destroyed) {
                     cleanup();
                     reject(new ConnectionError('Connection manager destroyed while waiting'));
                     return;
                 }
-
-                const connection = this.findAvailablePooledConnection();
-                if (connection) {
-                    cleanup();
-                    connection.lastUsed = new Date();
-                    connection.useCount++;
-                    connection.isReserved = true;
-
-                    this.logger.debug('Found available connection after waiting', {
-                        operation: 'wait-connection-found',
-                        connectionId: connection.id,
-                        jdbcConnectionId: connection.jdbcConnection.id,
-                        waitTime: Date.now() - startTime
-                    });
-
-                    // Emit connection acquired event
-                    this.emit(ConnectionEvent.CONNECTION_ACQUIRED, createEventData('connection-acquired', {
-                        connectionId: connection.id,
-                        jdbcConnectionId: connection.jdbcConnection.id,
-                        fromPool: true,
-                        poolUtilization: this.getStats().poolUtilization
-                    }, this.name));
-
-                    resolve(connection.jdbcConnection);
+                if (Date.now() - start >= timeoutMs) {
+                    expire();
                     return;
                 }
-
-                // Check timeout
-                if (Date.now() - startTime > timeoutMs) {
-                    cleanup();
-
-                    this.logger.warn('Connection wait timeout', {
-                        operation: 'wait-connection-timeout',
-                        waitTime: Date.now() - startTime,
-                        poolSize: this.connectionPool.size,
-                        reservedConnections: Array.from(this.connectionPool.values()).filter(c => c.isReserved).length
-                    });
-
-                    // Report old leases; an expired waiter must never steal an active session.
-                    this.reportStaleConnections();
-
-                    // AUTO-RECONNECTION TRIGGER: Connection wait timeout (pool exhaustion)
-                    this.triggerAutoReconnection('connection-wait-timeout', {
-                        timeoutMs,
-                        poolSize: this.connectionPool.size,
-                        maxPoolSize: this.config?.maxPoolSize,
-                        reservedConnections: Array.from(this.connectionPool.values()).filter(c => c.isReserved).length
-                    }).catch(() => { }); // Don't wait for this
-
-                    reject(new PoolExhaustedError(timeoutMs, this.connectionPool.size, this.config?.maxPoolSize || 0, {
-                        reservedConnections: Array.from(this.connectionPool.values()).filter(c => c.isReserved).length
-                    }));
-                }
-            };
-
-            // Set up periodic checking with improved frequency
-            checkInterval = setInterval(checkForConnection, 50); // Check every 50ms
-
-            // Set up timeout handler as backup
-            timeoutHandle = setTimeout(() => {
+                if (this.leaseWaiters.values().next().value !== check) return;
+                const connection = this.findAvailablePooledConnection();
+                if (!connection) return;
                 cleanup();
-                reject(new PoolExhaustedError(timeoutMs, this.connectionPool.size, this.config?.maxPoolSize || 0, {
-                    reservedConnections: Array.from(this.connectionPool.values()).filter(c => c.isReserved).length
-                }));
-            }, timeoutMs);
-
-            // Install handles before the synchronous check can settle and clean up.
-            checkForConnection();
+                connection.lastUsed = new Date();
+                connection.useCount++;
+                connection.isReserved = true;
+                this.emit(ConnectionEvent.CONNECTION_ACQUIRED, createEventData('connection-acquired', {
+                    connectionId: connection.id, jdbcConnectionId: connection.jdbcConnection.id,
+                    fromPool: true, poolUtilization: this.getStats().poolUtilization
+                }, this.name));
+                resolve(connection.jdbcConnection);
+            };
+            const timer = setTimeout(expire, timeoutMs);
+            this.leaseWaiters.add(check);
+            check();
         });
     }
 
@@ -1287,6 +1249,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
                         jdbcConnectionId: jdbcConnection.id
                     });
                 }
+                this.wakeLeaseWaiters();
                 return;
             }
         }
@@ -1468,6 +1431,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
             }
         } finally {
             connection.isHealthChecking = false;
+            this.wakeLeaseWaiters();
         }
     }
 
@@ -1747,6 +1711,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         });
 
         this.destroyed = true;
+        this.wakeLeaseWaiters();
         this._initialized = false; // Reset initialization flag IMMEDIATELY to prevent new operations
 
         // Stop timers
@@ -1997,5 +1962,6 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         this.connectionPool.delete(connection.id);
         this.stats.activeConnections--;
         this.stats.failedConnections++;
+        this.replaceForWaiters();
     }
 }

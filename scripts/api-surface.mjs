@@ -10,7 +10,7 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export function sourceFiles(directory = join(root, 'src')) {
     return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
         const path = join(directory, entry.name);
-        return entry.isDirectory() ? sourceFiles(path) : path.endsWith('.ts') && !path.endsWith('.d.ts') ? [path] : [];
+        return entry.isDirectory() ? sourceFiles(path) : path.endsWith('.ts') ? [path] : [];
     }).sort();
 }
 

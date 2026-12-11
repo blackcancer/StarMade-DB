@@ -32,6 +32,7 @@ import {
     ModuleNotInitializedError,
     createErrorFromJDBC
 } from '../../errors.js';
+import { createRowBatchReader } from './JDBCRowBatch.js';
 import { createModuleLogger, type ModuleLogger } from '../logging/Logger.js';
 import type { BaseModule, HSQLManager } from '../../HSQLManager.js';
 
@@ -47,6 +48,8 @@ const __dirname = dirname(__filename);
 
 /** Whether JVM options and the driver classpath have already been configured. */
 let jvmConfigured = false;
+/** Whether this factory installed the optional block reader on the JVM classpath. */
+let rowBatchAvailable = false;
 
 /**
  * Global JVM configuration - based on successful JDBCTool.js pattern.
@@ -63,7 +66,9 @@ function configureJVMGlobal(): void {
 
         // Find and configure HSQLDB JAR
         const jarPath = findHSQLJarPath();
-        setupClasspath([jarPath]);
+        const helperDir = join(__dirname, '..', '..', '..', '..', 'dist', 'native');
+        rowBatchAvailable = existsSync(join(helperDir, 'StarMadeJdbcRows.class'));
+        setupClasspath(rowBatchAvailable ? [jarPath, helperDir] : [jarPath]);
 
         jvmConfigured = true;
 
@@ -209,6 +214,8 @@ export interface JDBCExecutionOptions {
     timeoutMs?: number;
     /** Maximum rows retrieved by JDBC; zero means unlimited. */
     maxRows?: number;
+    /** Opt into bounded row blocks where the optional Java reader is available. */
+    batchRows?: boolean;
 }
 
 /** Session options restored after a transaction. */
@@ -234,6 +241,10 @@ export interface JDBCConnection {
      * @returns {Promise<JDBCQueryResult>} Query result promise
      */
     execute(sql: string, parameters?: any[], options?: JDBCExecutionOptions): Promise<JDBCQueryResult>;
+    /** Read successive batches while the caller owns the connection lease. */
+    stream?(sql: string, batchSize: number, options?: JDBCExecutionOptions): AsyncGenerator<JDBCQueryResult>;
+    /** Execute a prepared write batch on this connection without committing it. */
+    executeWriteBatch?(sql: string, sets: readonly (readonly unknown[])[]): Promise<Int32Array>;
     /** 
      * Close the connection
      * @returns {Promise<void>} Close operation promise
@@ -432,20 +443,7 @@ class HSQLDBConnection implements JDBCConnection {
         try {
             const prepared = parameters.length > 0;
             statement = prepared ? await this.conn.prepareStatement(sql) : await this.conn.createStatement();
-            for (let i = 0; i < parameters.length; i++) {
-                const value = parameters[i];
-                const index = i + 1;
-                if (value == null) await statement.setString(index, null);
-                else if (typeof value === 'boolean') await statement.setBoolean(index, value);
-                else if (typeof value === 'number') {
-                    if (!Number.isFinite(value)) throw new ConfigurationError('Non-finite query parameter', ['parameters']);
-                    if (Number.isInteger(value)) await statement.setLong(index, String(value));
-                    else await statement.setDouble(index, value);
-                } else if (value instanceof Date) {
-                    await statement.setString(index, value.toISOString().replace('T', ' ').replace('Z', ''));
-                } else if (Buffer.isBuffer(value)) await statement.setString(index, value.toString('hex').toUpperCase());
-                else await statement.setString(index, String(value));
-            }
+            if (prepared) await this.bind(statement, parameters);
             // PreparedStatement lacks the wrapper's timeout methods in nodejs-jdbc.
             const native = statement.ps ?? statement.s;
             if (native) {
@@ -469,9 +467,13 @@ class HSQLDBConnection implements JDBCConnection {
                 nullable: true
             }));
             const rows: any[][] = [];
-            while ((maxRows === 0 || rows.length < maxRows) && resultSet.next()) {
-                const row = resultSet.fetchResult(metadata);
-                rows.push(columns.map((column: any) => row[column.name]));
+            const read = this.rowReader(resultSet, metadata, options.batchRows === true);
+            for (let remaining = maxRows || Infinity; remaining > 0;) {
+                const size = Math.min(256, remaining);
+                const page = await read(size);
+                rows.push(...page);
+                if (page.length < size) break;
+                remaining -= page.length;
             }
             return {columns, rows, executionTime: Date.now() - start};
         } catch (error) {
@@ -483,6 +485,96 @@ class HSQLDBConnection implements JDBCConnection {
                 if (statement?.close) await statement.close();
                 else if (statement?.ps) await statement.ps.closePromise();
             }
+        }
+    }
+
+    /** Bind a parameter set with the same coercions for single and batch execution. */
+    private async bind(statement: any, parameters: readonly unknown[]): Promise<void> {
+        for (let i = 0; i < parameters.length; i++) {
+            const value = parameters[i];
+            const index = i + 1;
+            if (value == null) await statement.setString(index, null);
+            else if (typeof value === 'boolean') await statement.setBoolean(index, value);
+            else if (typeof value === 'number') {
+                if (!Number.isFinite(value)) throw new ConfigurationError('Non-finite query parameter', ['parameters']);
+                if (Number.isInteger(value)) await statement.setLong(index, String(value));
+                else await statement.setDouble(index, value);
+            } else if (value instanceof Date) {
+                await statement.setString(index, value.toISOString().replace('T', ' ').replace('Z', ''));
+            } else if (Buffer.isBuffer(value)) await statement.setString(index, value.toString('hex').toUpperCase());
+            else await statement.setString(index, String(value));
+        }
+    }
+
+    /** Choose the JVM block reader or fill a bounded page using the existing driver. */
+    private rowReader(resultSet: any, metadata: any[], batchRows: boolean): (limit: number) => Promise<any[][]> {
+        const fast = batchRows && rowBatchAvailable && createRowBatchReader(metadata);
+        if (fast) return limit => fast(resultSet.resultSet, limit);
+        return async limit => {
+            const rows: any[][] = [];
+            while (rows.length < limit && resultSet.next()) {
+                const row = resultSet.fetchResult(metadata);
+                rows.push(metadata.map(column => row[column.label || column.name]));
+            }
+            return rows;
+        };
+    }
+
+    /** Open and close a read cursor on the same connection and yield only requested batches. */
+    public async *stream(sql: string, batchSize: number, options: JDBCExecutionOptions = {}): AsyncGenerator<JDBCQueryResult> {
+        if (!this.isActive || !this.conn) throw new ConnectionError('Connection not active', { connectionId: this.id });
+        const timeout = options.timeoutMs ?? this.config.timeoutMs;
+        const maxRows = options.maxRows ?? 0;
+        if (!Number.isFinite(timeout) || timeout < 0 || !Number.isSafeInteger(maxRows) || maxRows < 0 ||
+            !Number.isSafeInteger(batchSize) || batchSize < 1) {
+            throw new ConfigurationError('Invalid cursor limits');
+        }
+        let statement: any;
+        let resultSet: any;
+        const start = Date.now();
+        try {
+            statement = await this.conn.createStatement();
+            statement.setQueryTimeout(Math.ceil(timeout / 1000));
+            statement.setMaxRows(maxRows);
+            resultSet = await this.executeWithDeadline(statement, () => statement.executeQuery(sql), sql, [], timeout);
+            const metadata = resultSet.getMetaData().getAllColumnMeta();
+            const columns = metadata.map((column: any) => ({
+                name: column.label || column.name, type: column.type?.name || 'VARCHAR', nullable: true
+            }));
+            const read = this.rowReader(resultSet, metadata, true);
+            for (let remaining = maxRows || Infinity; remaining > 0;) {
+                const size = Math.min(batchSize, remaining, 1000);
+                const rows = await this.executeWithDeadline(statement, () => read(size), sql, [], timeout);
+                if (rows.length === 0) break;
+                remaining -= rows.length;
+                yield { columns, rows, executionTime: Date.now() - start };
+                if (rows.length < size) break;
+            }
+        } catch (error) {
+            if (error instanceof HSQLDBError) throw error;
+            throw createErrorFromJDBC(sql, error, [], { connectionId: this.id });
+        } finally {
+            try { resultSet?.resultSet?.closeSync(); }
+            finally { if (statement) await statement.close(); }
+        }
+    }
+
+    /** Apply a native prepared batch on the leased transaction session. */
+    public async executeWriteBatch(sql: string, sets: readonly (readonly unknown[])[]): Promise<Int32Array> {
+        if (!this.isActive || !this.conn) throw new ConnectionError('Connection not active', { connectionId: this.id });
+        const statement = await this.conn.prepareStatement(sql);
+        try {
+            statement.ps.setQueryTimeoutSync(Math.ceil(this.config.timeoutMs / 1000));
+            for (const parameters of sets) {
+                await this.bind(statement, parameters);
+                statement.ps.addBatchSync();
+            }
+            return await this.executeWithDeadline(statement, () => statement.ps.executeBatchPromise(), sql, [], this.config.timeoutMs);
+        } catch (error) {
+            if (error instanceof HSQLDBError) throw error;
+            throw createErrorFromJDBC(sql, error, [], { connectionId: this.id });
+        } finally {
+            await statement.ps.closePromise();
         }
     }
 
@@ -520,6 +612,9 @@ class HSQLDBConnection implements JDBCConnection {
      */
     public async ping(): Promise<boolean> {
         try {
+            if (this.conn?.conn?.isValidPromise) {
+                return await this.conn.conn.isValidPromise(Math.ceil(this.config.timeoutMs / 1000));
+            }
             // Simple test based on JDBCTool.js
             await this.execute('SELECT 1 FROM INFORMATION_SCHEMA.SYSTEM_USERS LIMIT 1');
             return true;

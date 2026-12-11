@@ -62,3 +62,26 @@ describe('Transaction context boundaries',()=>{
         tx.removeAllListeners();manager.destroy();
     });
 });
+
+describe('Transaction write batch boundaries', () => {
+    it('validates writes and rejects heterogeneous or unsupported batches before execution', async () => {
+        const {tx} = context();
+        for (const [sql, parameterSets] of [
+            ['SELECT 1', [[]]], ['UPDATE T SET A=?', []],
+            ['UPDATE T SET A=?', Array.from({length: 1001}, () => [1])],
+            ['UPDATE T SET A=?', [[1], []]]
+        ]) await rejected(() => tx.executeWriteBatch({sql, parameterSets}));
+        expect(String(await rejected(() => tx.executeWriteBatch({sql: 'UPDATE T SET A=?', parameterSets: [[1]]}))))
+            .to.include('does not support');
+    });
+    it('keeps unknown-success counts and detects missing or failed updates', async () => {
+        const {tx, connection} = context();
+        const batch = {sql: 'UPDATE T SET A=?', parameterSets: [[1], [2]]};
+        for (const counts of [[1], [1, -3], [1, -1]]) {
+            connection.executeWriteBatch = async () => Int32Array.from(counts);
+            expect(String(await rejected(() => tx.executeWriteBatch(batch)))).to.include('incomplete');
+        }
+        connection.executeWriteBatch = async () => Int32Array.of(0, -2);
+        expect(Array.from(await tx.executeWriteBatch(batch))).to.deep.equal([0, -2]);
+    });
+});

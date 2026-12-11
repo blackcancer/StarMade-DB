@@ -6906,7 +6906,7 @@ Retrieves a JDBC connection. If pooling is enabled, it will attempt to reuse
 an available connection from the pool or create a new one if space is available.
 If the pool is full, it will wait for a connection to become available.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L863)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L864)
 
 ```typescript
 public async getConnection(): Promise<JDBCConnection>
@@ -6924,7 +6924,7 @@ public async getConnection(): Promise<JDBCConnection>
 
 Gets a connection for a transaction session - ensures same connection is used
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L953)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L954)
 
 ```typescript
 public async getTransactionConnection(sessionId?: string): Promise<{ connection: JDBCConnection, sessionId: string }>
@@ -6946,7 +6946,7 @@ public async getTransactionConnection(sessionId?: string): Promise<{ connection:
 
 Releases a transaction session and its connection
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L992)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L993)
 
 ```typescript
 public async releaseTransactionSession(sessionId: string): Promise<void>
@@ -6963,7 +6963,7 @@ public async releaseTransactionSession(sessionId: string): Promise<void>
 Releases a JDBC connection. If pooling is enabled, the connection is returned
 to the pool. If pooling is disabled, the connection is closed.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1225)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1187)
 
 ```typescript
 public async releaseConnection(jdbcConnection: JDBCConnection): Promise<void>
@@ -6977,7 +6977,7 @@ public async releaseConnection(jdbcConnection: JDBCConnection): Promise<void>
 
 Gets a snapshot of the current connection statistics.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1567)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1531)
 
 ```typescript
 public getStats(): ConnectionStats
@@ -6989,7 +6989,7 @@ public getStats(): ConnectionStats
 
 Gets detailed information about each connection currently in the pool.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1576)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1540)
 
 ```typescript
 public getConnectionDetails(): Array<{
@@ -7011,7 +7011,7 @@ public getConnectionDetails(): Array<{
 Forces all currently reserved connections to be released back to the pool.
 This is intended for debugging and recovery scenarios.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1603)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1567)
 
 ```typescript
 public forceReleaseAllConnections(): void
@@ -7021,7 +7021,7 @@ public forceReleaseAllConnections(): void
 
 Gets a comprehensive set of debugging information about the connection pool's state.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1622)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1586)
 
 ```typescript
 public getPoolDebugInfo(): {
@@ -7048,7 +7048,7 @@ public getPoolDebugInfo(): {
 
 Tests all connections in the pool by pinging them and returns the results.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1664)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1628)
 
 ```typescript
 public async testAllConnections(): Promise<{
@@ -7073,7 +7073,7 @@ public async testAllConnections(): Promise<{
 
 Destroys the connection manager, closing all connections and cleaning up resources.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1738)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1702)
 
 ```typescript
 public async destroy(): Promise<void>
@@ -7085,7 +7085,7 @@ public async destroy(): Promise<void>
 
 Gets the underlying JDBC connection factory instance.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1852)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1817)
 
 ```typescript
 public getJDBCFactory(): JDBCConnectionFactory | undefined
@@ -7097,7 +7097,7 @@ public getJDBCFactory(): JDBCConnectionFactory | undefined
 
 Adds an event listener for a connection event.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1861)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1826)
 
 ```typescript
 public on(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEvent>): void
@@ -7111,7 +7111,7 @@ public on(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEvent>
 
 Adds a one-time event listener for a connection event.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1870)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1835)
 
 ```typescript
 public once(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEvent>): void
@@ -7125,7 +7125,7 @@ public once(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEven
 
 Removes an event listener for a connection event.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1879)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1844)
 
 ```typescript
 public off(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEvent>): void
@@ -7139,7 +7139,7 @@ public off(event: ConnectionEvent, listener: ModuleEventListener<ConnectionEvent
 
 Emits an event to all registered listeners.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1888)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1853)
 
 ```typescript
 public emit(event: ConnectionEvent, data?: any): void
@@ -7153,7 +7153,7 @@ public emit(event: ConnectionEvent, data?: any): void
 
 Removes all listeners for a specific connection event, or all listeners if no event is specified.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1896)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1861)
 
 ```typescript
 public removeAllListeners(event?: ConnectionEvent): void
@@ -7165,7 +7165,7 @@ public removeAllListeners(event?: ConnectionEvent): void
 
 Gets the number of listeners for a specific connection event.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1905)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1870)
 
 ```typescript
 public listenerCount(event: ConnectionEvent): number
@@ -7179,7 +7179,7 @@ public listenerCount(event: ConnectionEvent): number
 
 Gets an array of all connection event names that have listeners.
 
-[Source](../../src/core/modules/connection/ConnectionManager.ts#L1913)
+[Source](../../src/core/modules/connection/ConnectionManager.ts#L1878)
 
 ```typescript
 public eventNames(): ConnectionEvent[]
@@ -7194,7 +7194,7 @@ public eventNames(): ConnectionEvent[]
 Defines advanced configuration for the JDBC connection pool and HSQLDB properties.
 Inspired by simple-db-tool.js for enhanced flexibility.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L149)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L154)
 
 ```typescript
 export interface JDBCPoolConfig {
@@ -7204,7 +7204,7 @@ export interface JDBCPoolConfig {
 
 Minimum number of connections in the pool
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L151)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L156)
 
 ```typescript
 minpoolsize?: number;
@@ -7214,7 +7214,7 @@ minpoolsize?: number;
 
 Maximum number of connections in the pool
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L153)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L158)
 
 ```typescript
 maxpoolsize?: number;
@@ -7224,7 +7224,7 @@ maxpoolsize?: number;
 
 HSQLDB properties for fine-tuning
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L155)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L160)
 
 ```typescript
 properties?: {
@@ -7234,7 +7234,7 @@ properties?: {
 
 JDBC Connection configuration interface.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L171)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L176)
 
 ```typescript
 export interface JDBCConnectionConfig {
@@ -7244,7 +7244,7 @@ export interface JDBCConnectionConfig {
 
 Database URL
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L173)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L178)
 
 ```typescript
 url: string;
@@ -7254,7 +7254,7 @@ url: string;
 
 Connection timeout in milliseconds
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L175)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L180)
 
 ```typescript
 timeoutMs: number;
@@ -7264,7 +7264,7 @@ timeoutMs: number;
 
 Auto-commit mode
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L177)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L182)
 
 ```typescript
 autoCommit: boolean;
@@ -7274,7 +7274,7 @@ autoCommit: boolean;
 
 Read-only mode
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L179)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L184)
 
 ```typescript
 readOnly: boolean;
@@ -7284,7 +7284,7 @@ readOnly: boolean;
 
 Optional pool configuration
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L181)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L186)
 
 ```typescript
 poolConfig?: JDBCPoolConfig;
@@ -7294,7 +7294,7 @@ poolConfig?: JDBCPoolConfig;
 
 JDBC Query result interface - simplified based on JDBCTool.js.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L188)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L193)
 
 ```typescript
 export interface JDBCQueryResult {
@@ -7304,7 +7304,7 @@ export interface JDBCQueryResult {
 
 Column metadata
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L190)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L195)
 
 ```typescript
 columns: Array<{
@@ -7314,7 +7314,7 @@ columns: Array<{
 
 Result rows
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L196)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L201)
 
 ```typescript
 rows: any[][];
@@ -7324,7 +7324,7 @@ rows: any[][];
 
 Number of affected rows (for updates/deletes)
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L198)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L203)
 
 ```typescript
 rowsAffected?: number;
@@ -7334,7 +7334,7 @@ rowsAffected?: number;
 
 Execution time in milliseconds
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L200)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L205)
 
 ```typescript
 executionTime: number;
@@ -7344,7 +7344,7 @@ executionTime: number;
 
 JDBC Connection wrapper interface.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L207)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L212)
 
 ```typescript
 export interface JDBCExecutionOptions {
@@ -7354,7 +7354,7 @@ export interface JDBCExecutionOptions {
 
 Deadline in milliseconds; zero explicitly disables the timeout.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L209)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L214)
 
 ```typescript
 timeoutMs?: number;
@@ -7364,17 +7364,27 @@ timeoutMs?: number;
 
 Maximum rows retrieved by JDBC; zero means unlimited.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L211)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L216)
 
 ```typescript
 maxRows?: number;
+```
+
+### JDBCExecutionOptions.batchRows
+
+Opt into bounded row blocks where the optional Java reader is available.
+
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L218)
+
+```typescript
+batchRows?: boolean;
 ```
 
 ### JDBCSessionState
 
 Session options restored after a transaction.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L215)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L222)
 
 ```typescript
 export interface JDBCSessionState {
@@ -7384,7 +7394,7 @@ export interface JDBCSessionState {
 
 Whether statements commit automatically.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L217)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L224)
 
 ```typescript
 autoCommit: boolean;
@@ -7394,7 +7404,7 @@ autoCommit: boolean;
 
 Whether the session rejects writes.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L219)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L226)
 
 ```typescript
 readOnly: boolean;
@@ -7404,7 +7414,7 @@ readOnly: boolean;
 
 Numeric java.sql.Connection isolation level.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L221)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L228)
 
 ```typescript
 isolationLevel: number;
@@ -7414,7 +7424,7 @@ isolationLevel: number;
 
 Connection handle used by query and transaction modules.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L225)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L232)
 
 ```typescript
 export interface JDBCConnection {
@@ -7424,7 +7434,7 @@ export interface JDBCConnection {
 
 Connection ID
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L227)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L234)
 
 ```typescript
 id: string;
@@ -7434,7 +7444,7 @@ id: string;
 
 Connection active state
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L229)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L236)
 
 ```typescript
 isActive: boolean;
@@ -7444,7 +7454,7 @@ isActive: boolean;
 
 Execute a SQL query
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L236)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L243)
 
 ```typescript
 execute(sql: string, parameters?: any[], options?: JDBCExecutionOptions): Promise<JDBCQueryResult>;
@@ -7456,11 +7466,31 @@ execute(sql: string, parameters?: any[], options?: JDBCExecutionOptions): Promis
 
 - **@returns** Query result promise
 
+### JDBCConnection.stream
+
+Read successive batches while the caller owns the connection lease.
+
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L245)
+
+```typescript
+stream?(sql: string, batchSize: number, options?: JDBCExecutionOptions): AsyncGenerator<JDBCQueryResult>;
+```
+
+### JDBCConnection.executeWriteBatch
+
+Execute a prepared write batch on this connection without committing it.
+
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L247)
+
+```typescript
+executeWriteBatch?(sql: string, sets: readonly (readonly unknown[])[]): Promise<Int32Array>;
+```
+
 ### JDBCConnection.close
 
 Close the connection
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L241)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L252)
 
 ```typescript
 close(): Promise<void>;
@@ -7472,7 +7502,7 @@ close(): Promise<void>;
 
 Permanently close an unsafe session without returning it to the native pool.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L243)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L254)
 
 ```typescript
 discard?(): Promise<void>;
@@ -7482,7 +7512,7 @@ discard?(): Promise<void>;
 
 Test connection health
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L248)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L259)
 
 ```typescript
 ping(): Promise<boolean>;
@@ -7494,7 +7524,7 @@ ping(): Promise<boolean>;
 
 Set auto-commit mode
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L254)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L265)
 
 ```typescript
 setAutoCommit(autoCommit: boolean): Promise<void>;
@@ -7508,7 +7538,7 @@ setAutoCommit(autoCommit: boolean): Promise<void>;
 
 Read session options before borrowing the connection for a transaction.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L256)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L267)
 
 ```typescript
 getSessionState?(): Promise<JDBCSessionState>;
@@ -7518,7 +7548,7 @@ getSessionState?(): Promise<JDBCSessionState>;
 
 Commit the current transaction
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L261)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L272)
 
 ```typescript
 commit(): Promise<void>;
@@ -7530,7 +7560,7 @@ commit(): Promise<void>;
 
 Rollback the current transaction
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L266)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L277)
 
 ```typescript
 rollback(): Promise<void>;
@@ -7542,7 +7572,7 @@ rollback(): Promise<void>;
 
 Set transaction isolation level
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L272)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L283)
 
 ```typescript
 setTransactionIsolation(level: number): Promise<void>;
@@ -7556,7 +7586,7 @@ setTransactionIsolation(level: number): Promise<void>;
 
 Set read-only mode
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L278)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L289)
 
 ```typescript
 setReadOnly(readOnly: boolean): Promise<void>;
@@ -7570,7 +7600,7 @@ setReadOnly(readOnly: boolean): Promise<void>;
 
 Create a statement for SQL execution
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L283)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L294)
 
 ```typescript
 createStatement(): Promise<any>;
@@ -7582,7 +7612,7 @@ createStatement(): Promise<any>;
 
 JDBC Connection Factory - Version based on JDBCTool.js.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L885)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L980)
 
 ```typescript
 export class JDBCConnectionFactory implements BaseModule {
@@ -7592,7 +7622,7 @@ export class JDBCConnectionFactory implements BaseModule {
 
 The name of the module.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L892)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L987)
 
 ```typescript
 public readonly name = 'jdbc-connection-factory';
@@ -7602,7 +7632,7 @@ public readonly name = 'jdbc-connection-factory';
 
 The version of the module.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L899)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L994)
 
 ```typescript
 public readonly version = '1.0.0';
@@ -7612,7 +7642,7 @@ public readonly version = '1.0.0';
 
 Indicates whether the module has been initialized.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L906)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1001)
 
 ```typescript
 public get isInitialized(): boolean
@@ -7622,7 +7652,7 @@ public get isInitialized(): boolean
 
 Create a new JDBC Connection Factory.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L944)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1039)
 
 ```typescript
 constructor()
@@ -7632,7 +7662,7 @@ constructor()
 
 Initialize the factory - JVM configuration based on JDBCTool.js.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L956)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1051)
 
 ```typescript
 public async initialize(manager: HSQLManager): Promise<void>
@@ -7650,7 +7680,7 @@ public async initialize(manager: HSQLManager): Promise<void>
 
 Create a new JDBC connection.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1023)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1118)
 
 ```typescript
 public async createConnection(config: JDBCConnectionConfig): Promise<JDBCConnection>
@@ -7668,7 +7698,7 @@ public async createConnection(config: JDBCConnectionConfig): Promise<JDBCConnect
 
 Create connection with manager configuration.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1081)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1176)
 
 ```typescript
 public async createConnectionFromManager(): Promise<JDBCConnection>
@@ -7684,7 +7714,7 @@ public async createConnectionFromManager(): Promise<JDBCConnection>
 
 Close a specific connection.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1119)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1214)
 
 ```typescript
 public async closeConnection(connectionId: string): Promise<void>
@@ -7698,7 +7728,7 @@ public async closeConnection(connectionId: string): Promise<void>
 
 Get active connection count.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1147)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1242)
 
 ```typescript
 public getActiveConnectionCount(): number
@@ -7710,7 +7740,7 @@ public getActiveConnectionCount(): number
 
 Get list of active connection IDs.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1155)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1250)
 
 ```typescript
 public getActiveConnectionIds(): string[]
@@ -7722,7 +7752,7 @@ public getActiveConnectionIds(): string[]
 
 Test a connection by ID.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1165)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1260)
 
 ```typescript
 public async testConnection(connectionId: string): Promise<boolean>
@@ -7736,7 +7766,7 @@ public async testConnection(connectionId: string): Promise<boolean>
 
 Release all wrappers and drain every factory-owned physical pool, preserving the shared JVM.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1179)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1274)
 
 ```typescript
 public async destroy(): Promise<void>
@@ -7751,7 +7781,7 @@ public async destroy(): Promise<void>
 Schedule process termination for applications whose JVM keeps Node alive.
 The shared JVM remains available until the process exits.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1256)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1351)
 
 ```typescript
 public static async forceProcessCleanup(exitCode: number = 0, delayMs: number = 1000): Promise<void>
@@ -7767,7 +7797,7 @@ public static async forceProcessCleanup(exitCode: number = 0, delayMs: number = 
 
 Diagnose connection readiness for JDBC connections.
 
-[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1265)
+[Source](../../src/core/modules/connection/JDBCConnectionFactory.ts#L1360)
 
 ```typescript
 public async diagnoseConnectionReadiness(): Promise<{
@@ -7779,6 +7809,18 @@ public async diagnoseConnectionReadiness(): Promise<{
 ```
 
 - **@returns** Diagnosis result object.
+
+## src/core/modules/connection/JDBCRowBatch.ts
+
+### createRowBatchReader
+
+Build a decoder for a compatible result shape, or let the driver read a complex projection.
+
+[Source](../../src/core/modules/connection/JDBCRowBatch.ts#L15)
+
+```typescript
+export function createRowBatchReader(metadata: Array<{ label: string; type?: { name: string } }>)
+```
 
 ## src/core/modules/connection/ReconnectionManager.ts
 
@@ -11295,11 +11337,21 @@ Prepared statement ID used
 statementId?: string;
 ```
 
+### ParameterizedQueryResult.timings
+
+Driver and acquisition timings when requested.
+
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L220)
+
+```typescript
+timings?: {
+```
+
 ### ParameterizedQueryResult.fromCache
 
 Whether result came from cache
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L220)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L227)
 
 ```typescript
 fromCache?: boolean;
@@ -11309,7 +11361,7 @@ fromCache?: boolean;
 
 Identity generated by the insertion session when explicitly requested; preserves JDBC precision.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L222)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L229)
 
 ```typescript
 generatedIdentity?: unknown;
@@ -11319,7 +11371,7 @@ generatedIdentity?: unknown;
 
 Query metadata
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L224)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L231)
 
 ```typescript
 metadata: {
@@ -11329,7 +11381,7 @@ metadata: {
 
 Batch execution result
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L235)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L242)
 
 ```typescript
 export interface BatchExecutionResult {
@@ -11339,7 +11391,7 @@ export interface BatchExecutionResult {
 
 Overall success status
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L237)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L244)
 
 ```typescript
 success: boolean;
@@ -11349,7 +11401,7 @@ success: boolean;
 
 Individual execution results
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L239)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L246)
 
 ```typescript
 results: ParameterizedQueryResult[];
@@ -11359,7 +11411,7 @@ results: ParameterizedQueryResult[];
 
 Number of successful executions
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L241)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L248)
 
 ```typescript
 successCount: number;
@@ -11369,7 +11421,7 @@ successCount: number;
 
 Number of failed executions
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L243)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L250)
 
 ```typescript
 failureCount: number;
@@ -11379,7 +11431,7 @@ failureCount: number;
 
 Total execution time
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L245)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L252)
 
 ```typescript
 totalExecutionTime: number;
@@ -11389,7 +11441,7 @@ totalExecutionTime: number;
 
 Average execution time per query
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L247)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L254)
 
 ```typescript
 avgExecutionTime: number;
@@ -11399,7 +11451,7 @@ avgExecutionTime: number;
 
 Batch metadata
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L249)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L256)
 
 ```typescript
 metadata: {
@@ -11409,7 +11461,7 @@ metadata: {
 
 Module configuration options
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L259)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L266)
 
 ```typescript
 export interface ParameterizedQueryConfig {
@@ -11419,7 +11471,7 @@ export interface ParameterizedQueryConfig {
 
 Enable prepared statement caching
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L261)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L268)
 
 ```typescript
 enableStatementCaching: boolean;
@@ -11429,7 +11481,7 @@ enableStatementCaching: boolean;
 
 Maximum number of cached statements
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L263)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L270)
 
 ```typescript
 maxCachedStatements: number;
@@ -11439,7 +11491,7 @@ maxCachedStatements: number;
 
 Statement cache TTL in milliseconds
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L265)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L272)
 
 ```typescript
 statementCacheTtl: number;
@@ -11449,7 +11501,7 @@ statementCacheTtl: number;
 
 Enable parameter validation
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L267)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L274)
 
 ```typescript
 enableParameterValidation: boolean;
@@ -11459,7 +11511,7 @@ enableParameterValidation: boolean;
 
 Enable SQL injection detection
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L269)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L276)
 
 ```typescript
 enableInjectionDetection: boolean;
@@ -11469,7 +11521,7 @@ enableInjectionDetection: boolean;
 
 Maximum parameter count per query
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L271)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L278)
 
 ```typescript
 maxParametersPerQuery: number;
@@ -11479,7 +11531,7 @@ maxParametersPerQuery: number;
 
 Default query timeout in milliseconds
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L273)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L280)
 
 ```typescript
 defaultTimeoutMs: number;
@@ -11489,7 +11541,7 @@ defaultTimeoutMs: number;
 
 Enable query performance monitoring
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L275)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L282)
 
 ```typescript
 enablePerformanceMonitoring: boolean;
@@ -11499,7 +11551,7 @@ enablePerformanceMonitoring: boolean;
 
 Enable batch execution optimization
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L277)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L284)
 
 ```typescript
 enableBatchOptimization: boolean;
@@ -11509,7 +11561,7 @@ enableBatchOptimization: boolean;
 
 Maximum batch size
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L279)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L286)
 
 ```typescript
 maxBatchSize: number;
@@ -11519,7 +11571,7 @@ maxBatchSize: number;
 
 Enable result caching
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L281)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L288)
 
 ```typescript
 enableResultCaching: boolean;
@@ -11529,7 +11581,7 @@ enableResultCaching: boolean;
 
 Result cache TTL in milliseconds
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L283)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L290)
 
 ```typescript
 resultCacheTtl: number;
@@ -11539,7 +11591,7 @@ resultCacheTtl: number;
 
 Enable debug logging
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L285)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L292)
 
 ```typescript
 enableDebugLogging: boolean;
@@ -11549,7 +11601,7 @@ enableDebugLogging: boolean;
 
 Query execution options
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L291)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L298)
 
 ```typescript
 export interface QueryExecutionOptions {
@@ -11559,7 +11611,7 @@ export interface QueryExecutionOptions {
 
 Read HSQLDB IDENTITY() on the same JDBC session after an identity-generating INSERT.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L293)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L300)
 
 ```typescript
 returnGeneratedIdentity?: boolean;
@@ -11569,17 +11621,37 @@ returnGeneratedIdentity?: boolean;
 
 Query execution timeout
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L295)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L302)
 
 ```typescript
 timeoutMs?: number;
+```
+
+### QueryExecutionOptions.batchRows
+
+Read rows in bounded JVM blocks when available.
+
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L304)
+
+```typescript
+batchRows?: boolean;
+```
+
+### QueryExecutionOptions.diagnostics
+
+Capture separate driver and pool timings for this call.
+
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L306)
+
+```typescript
+diagnostics?: boolean;
 ```
 
 ### QueryExecutionOptions.executionMode
 
 Execution mode override
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L297)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L308)
 
 ```typescript
 executionMode?: ExecutionMode;
@@ -11589,7 +11661,7 @@ executionMode?: ExecutionMode;
 
 Whether to use statement caching
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L299)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L310)
 
 ```typescript
 useStatementCache?: boolean;
@@ -11599,7 +11671,7 @@ useStatementCache?: boolean;
 
 Reserved compatibility option; use QueryExecutor for result caching.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L301)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L312)
 
 ```typescript
 useResultCache?: boolean;
@@ -11609,7 +11681,7 @@ useResultCache?: boolean;
 
 Reserved compatibility option; ParameterizedQuery does not cache result rows.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L303)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L314)
 
 ```typescript
 cacheKey?: string;
@@ -11619,7 +11691,7 @@ cacheKey?: string;
 
 Reserved compatibility option; ParameterizedQuery does not cache result rows.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L305)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L316)
 
 ```typescript
 cacheTtl?: number;
@@ -11629,7 +11701,7 @@ cacheTtl?: number;
 
 Whether to validate parameters
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L307)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L318)
 
 ```typescript
 validateParameters?: boolean;
@@ -11639,7 +11711,7 @@ validateParameters?: boolean;
 
 Custom parameter validation rules
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L309)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L320)
 
 ```typescript
 parameterValidation?: Record<string, (value: any) => boolean>;
@@ -11649,7 +11721,7 @@ parameterValidation?: Record<string, (value: any) => boolean>;
 
 Reserved compatibility option; local execution statistics are recorded independently.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L311)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L322)
 
 ```typescript
 monitorPerformance?: boolean;
@@ -11659,7 +11731,7 @@ monitorPerformance?: boolean;
 
 Does not enlist the query in a transaction; execute through TransactionContext instead.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L313)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L324)
 
 ```typescript
 transactionId?: string;
@@ -11669,7 +11741,7 @@ transactionId?: string;
 
 Named parameter map
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L319)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L330)
 
 ```typescript
 export type NamedParameterMap = Record<string, any>;
@@ -11679,7 +11751,7 @@ export type NamedParameterMap = Record<string, any>;
 
 Batch parameter array
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L324)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L335)
 
 ```typescript
 export type BatchParameters = any[][];
@@ -11689,7 +11761,7 @@ export type BatchParameters = any[][];
 
 Module statistics
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L329)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L340)
 
 ```typescript
 export interface ParameterizedQueryStatistics {
@@ -11699,7 +11771,7 @@ export interface ParameterizedQueryStatistics {
 
 Total queries executed
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L331)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L342)
 
 ```typescript
 totalQueries: number;
@@ -11709,7 +11781,7 @@ totalQueries: number;
 
 Total prepared statements created
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L333)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L344)
 
 ```typescript
 totalPreparedStatements: number;
@@ -11719,7 +11791,7 @@ totalPreparedStatements: number;
 
 Statement cache hit count
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L335)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L346)
 
 ```typescript
 statementCacheHits: number;
@@ -11729,7 +11801,7 @@ statementCacheHits: number;
 
 Statement cache miss count
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L337)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L348)
 
 ```typescript
 statementCacheMisses: number;
@@ -11739,7 +11811,7 @@ statementCacheMisses: number;
 
 Statement cache hit ratio
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L339)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L350)
 
 ```typescript
 statementCacheHitRatio: number;
@@ -11749,7 +11821,7 @@ statementCacheHitRatio: number;
 
 Result cache hit count
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L341)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L352)
 
 ```typescript
 resultCacheHits: number;
@@ -11759,7 +11831,7 @@ resultCacheHits: number;
 
 Result cache miss count
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L343)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L354)
 
 ```typescript
 resultCacheMisses: number;
@@ -11769,7 +11841,7 @@ resultCacheMisses: number;
 
 Result cache hit ratio
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L345)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L356)
 
 ```typescript
 resultCacheHitRatio: number;
@@ -11779,7 +11851,7 @@ resultCacheHitRatio: number;
 
 Average execution time
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L347)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L358)
 
 ```typescript
 avgExecutionTime: number;
@@ -11789,7 +11861,7 @@ avgExecutionTime: number;
 
 Total batch operations
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L349)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L360)
 
 ```typescript
 totalBatchOperations: number;
@@ -11799,7 +11871,7 @@ totalBatchOperations: number;
 
 Parameter validation failures
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L351)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L362)
 
 ```typescript
 parameterValidationFailures: number;
@@ -11809,7 +11881,7 @@ parameterValidationFailures: number;
 
 SQL injection attempts blocked
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L353)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L364)
 
 ```typescript
 injectionAttemptsBlocked: number;
@@ -11819,7 +11891,7 @@ injectionAttemptsBlocked: number;
 
 Module uptime
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L355)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L366)
 
 ```typescript
 uptime: number;
@@ -11829,7 +11901,7 @@ uptime: number;
 
 Most frequently used queries
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L357)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L368)
 
 ```typescript
 topQueries: Array<{
@@ -11842,7 +11914,7 @@ Parameterized Query Module
 Advanced parameterized query execution system with comprehensive security,
 performance optimization, and prepared statement management.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L378)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L389)
 
 ```typescript
 export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<ModuleEvent> {
@@ -11852,7 +11924,7 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
 
 Stable module identifier used when registering and looking up the module.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L381)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L392)
 
 ```typescript
 public readonly name = 'parameterized-query';
@@ -11862,7 +11934,7 @@ public readonly name = 'parameterized-query';
 
 Version of this module implementation.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L384)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L395)
 
 ```typescript
 public readonly version = '1.0.0';
@@ -11872,7 +11944,7 @@ public readonly version = '1.0.0';
 
 Whether initialization completed and the module is available for use.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L387)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L398)
 
 ```typescript
 public get isInitialized(): boolean
@@ -11882,7 +11954,7 @@ public get isInitialized(): boolean
 
 Create a new ParameterizedQuery instance
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L463)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L474)
 
 ```typescript
 constructor()
@@ -11892,7 +11964,7 @@ constructor()
 
 Initialize the parameterized query module
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L482)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L493)
 
 ```typescript
 public async initialize(manager: HSQLManager): Promise<void>
@@ -11910,7 +11982,7 @@ public async initialize(manager: HSQLManager): Promise<void>
 
 Execute a parameterized query with positional parameters
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L631)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L642)
 
 ```typescript
 public async execute(
@@ -11940,7 +12012,7 @@ public async execute(
 
 Execute a parameterized query with named parameters
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L701)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L712)
 
 ```typescript
 public async executeNamed(
@@ -11970,7 +12042,7 @@ public async executeNamed(
 
 Execute a batch of parameterized queries
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L747)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L758)
 
 ```typescript
 public async executeBatch(
@@ -12000,7 +12072,7 @@ public async executeBatch(
 
 Get current module configuration
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1588)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1602)
 
 ```typescript
 public getConfiguration(): ParameterizedQueryConfig | undefined
@@ -12012,7 +12084,7 @@ public getConfiguration(): ParameterizedQueryConfig | undefined
 
 Update module configuration
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1598)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1612)
 
 ```typescript
 public updateConfiguration(newConfig: Partial<ParameterizedQueryConfig>): void
@@ -12024,7 +12096,7 @@ public updateConfiguration(newConfig: Partial<ParameterizedQueryConfig>): void
 
 Get module statistics
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1627)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1641)
 
 ```typescript
 public getStatistics(): ParameterizedQueryStatistics
@@ -12036,7 +12108,7 @@ public getStatistics(): ParameterizedQueryStatistics
 
 Clear prepared statement cache
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1673)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1687)
 
 ```typescript
 public clearStatementCache(): void
@@ -12046,7 +12118,7 @@ public clearStatementCache(): void
 
 Get cached prepared statements information
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1689)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1703)
 
 ```typescript
 public getCachedStatements(): Array<{
@@ -12065,7 +12137,7 @@ public getCachedStatements(): Array<{
 
 Get connection manager instance
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1713)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1727)
 
 ```typescript
 public getConnectionManager(): ConnectionManager | undefined
@@ -12077,7 +12149,7 @@ public getConnectionManager(): ConnectionManager | undefined
 
 Get query validator instance
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1723)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1737)
 
 ```typescript
 public getQueryValidator(): QueryValidator | undefined
@@ -12089,7 +12161,7 @@ public getQueryValidator(): QueryValidator | undefined
 
 Get performance monitor instance
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1733)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1747)
 
 ```typescript
 public getPerformanceMonitor(): PerformanceMonitor | undefined
@@ -12101,7 +12173,7 @@ public getPerformanceMonitor(): PerformanceMonitor | undefined
 
 Get cache manager instance
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1743)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1757)
 
 ```typescript
 public getCacheManager(): CacheManager | undefined
@@ -12113,7 +12185,7 @@ public getCacheManager(): CacheManager | undefined
 
 Destroy the module and cleanup resources
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1754)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1768)
 
 ```typescript
 public async destroy(): Promise<void>
@@ -12125,7 +12197,7 @@ public async destroy(): Promise<void>
 
 Register a listener for every occurrence of the specified event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1791)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1805)
 
 ```typescript
 public on(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -12135,7 +12207,7 @@ public on(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
 
 Register a listener that is removed after its first event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1796)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1810)
 
 ```typescript
 public once(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -12145,7 +12217,7 @@ public once(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): voi
 
 Remove a previously registered listener for the specified event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1801)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1815)
 
 ```typescript
 public off(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -12155,7 +12227,7 @@ public off(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
 
 Notify listeners registered for the specified event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1806)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1820)
 
 ```typescript
 public emit(event: ModuleEvent, data?: any): void
@@ -12165,7 +12237,7 @@ public emit(event: ModuleEvent, data?: any): void
 
 Remove all listeners, or only listeners for the supplied event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1811)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1825)
 
 ```typescript
 public removeAllListeners(event?: ModuleEvent): void
@@ -12175,7 +12247,7 @@ public removeAllListeners(event?: ModuleEvent): void
 
 Return the number of listeners registered for the specified event.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1816)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1830)
 
 ```typescript
 public listenerCount(event: ModuleEvent): number
@@ -12185,7 +12257,7 @@ public listenerCount(event: ModuleEvent): number
 
 Return the event names with registered listeners.
 
-[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1821)
+[Source](../../src/core/modules/query/ParameterizedQuery.ts#L1835)
 
 ```typescript
 public eventNames(): ModuleEvent[]
@@ -12568,7 +12640,7 @@ public async executeQuery(
 
 Execute multiple queries in sequence
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L585)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L547)
 
 ```typescript
 public async executeQueries(
@@ -12581,7 +12653,7 @@ public async executeQueries(
 
 Execute a query with streaming results (for large result sets)
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L610)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L572)
 
 ```typescript
 public async* executeStreamingQuery(
@@ -12595,7 +12667,7 @@ public async* executeStreamingQuery(
 
 Execute a parameterized query (safer alternative to regular executeQuery)
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L637)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L683)
 
 ```typescript
 public async executeParameterizedQuery(
@@ -12609,7 +12681,7 @@ public async executeParameterizedQuery(
 
 Execute a named parameter query
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L726)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L772)
 
 ```typescript
 public async executeNamedQuery(
@@ -12623,7 +12695,7 @@ public async executeNamedQuery(
 
 Get query execution statistics
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1200)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1246)
 
 ```typescript
 public getStatistics(): QueryExecutionStats
@@ -12633,7 +12705,7 @@ public getStatistics(): QueryExecutionStats
 
 Get current configuration
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1207)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1253)
 
 ```typescript
 public getConfiguration(): QueryExecutorConfig
@@ -12643,7 +12715,7 @@ public getConfiguration(): QueryExecutorConfig
 
 Update configuration
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1214)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1260)
 
 ```typescript
 public updateConfiguration(config: Partial<QueryExecutorConfig>): void
@@ -12653,7 +12725,7 @@ public updateConfiguration(config: Partial<QueryExecutorConfig>): void
 
 Clear query cache
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1228)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1274)
 
 ```typescript
 public clearCache(): void
@@ -12663,7 +12735,7 @@ public clearCache(): void
 
 Get cache statistics
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1245)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1291)
 
 ```typescript
 public getCacheStats(): {
@@ -12678,7 +12750,7 @@ public getCacheStats(): {
 
 Get connection manager instance
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1273)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1319)
 
 ```typescript
 public getConnectionManager(): ConnectionManager | null
@@ -12688,7 +12760,7 @@ public getConnectionManager(): ConnectionManager | null
 
 Get cache manager instance
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1280)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1326)
 
 ```typescript
 public getCacheManager(): CacheManager | null
@@ -12698,7 +12770,7 @@ public getCacheManager(): CacheManager | null
 
 Get performance monitor instance
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1287)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1333)
 
 ```typescript
 public getPerformanceMonitor(): PerformanceMonitor | null
@@ -12708,7 +12780,7 @@ public getPerformanceMonitor(): PerformanceMonitor | null
 
 Get query validator instance
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1294)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1340)
 
 ```typescript
 public getQueryValidator(): QueryValidator | null
@@ -12718,7 +12790,7 @@ public getQueryValidator(): QueryValidator | null
 
 Get parameterized query instance
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1301)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1347)
 
 ```typescript
 public getParameterizedQuery(): ParameterizedQuery | null
@@ -12728,7 +12800,7 @@ public getParameterizedQuery(): ParameterizedQuery | null
 
 Add event listener
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1312)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1358)
 
 ```typescript
 public on(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<ModuleEvent | QueryEvent>): void
@@ -12738,7 +12810,7 @@ public on(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<ModuleE
 
 Add one-time event listener
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1319)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1365)
 
 ```typescript
 public once(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<ModuleEvent | QueryEvent>): void
@@ -12748,7 +12820,7 @@ public once(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<Modul
 
 Remove event listener
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1326)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1372)
 
 ```typescript
 public off(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<ModuleEvent | QueryEvent>): void
@@ -12758,7 +12830,7 @@ public off(event: ModuleEvent | QueryEvent, listener: ModuleEventListener<Module
 
 Emit event
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1333)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1379)
 
 ```typescript
 public emit(event: ModuleEvent | QueryEvent, data?: any): void
@@ -12768,7 +12840,7 @@ public emit(event: ModuleEvent | QueryEvent, data?: any): void
 
 Remove all listeners for an event or all events
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1340)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1386)
 
 ```typescript
 public removeAllListeners(event?: ModuleEvent | QueryEvent): void
@@ -12778,7 +12850,7 @@ public removeAllListeners(event?: ModuleEvent | QueryEvent): void
 
 Get listener count for an event
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1347)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1393)
 
 ```typescript
 public listenerCount(event: ModuleEvent | QueryEvent): number
@@ -12788,7 +12860,7 @@ public listenerCount(event: ModuleEvent | QueryEvent): number
 
 Get all events that have listeners
 
-[Source](../../src/core/modules/query/QueryExecutor.ts#L1354)
+[Source](../../src/core/modules/query/QueryExecutor.ts#L1400)
 
 ```typescript
 public eventNames(): (ModuleEvent | QueryEvent)[]
@@ -16360,7 +16432,7 @@ public async generateSchemaReport(config: Partial<ReportConfig> = {}): Promise<s
 
 Generate an executive summary report
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L953)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L951)
 
 ```typescript
 public async generateExecutiveSummary(): Promise<ExecutiveSummary>
@@ -16370,7 +16442,7 @@ public async generateExecutiveSummary(): Promise<ExecutiveSummary>
 
 Compare two database schemas
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L1052)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L1050)
 
 ```typescript
 public async compareSchemas(sourceSchemaPath: string, targetSchemaPath: string): Promise<SchemaComparison>
@@ -16380,7 +16452,7 @@ public async compareSchemas(sourceSchemaPath: string, targetSchemaPath: string):
 
 Destroy the module and cleanup resources
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2103)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2101)
 
 ```typescript
 public async destroy(): Promise<void>
@@ -16390,7 +16462,7 @@ public async destroy(): Promise<void>
 
 Add event listener
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2142)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2140)
 
 ```typescript
 public on(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): void
@@ -16400,7 +16472,7 @@ public on(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): void
 
 Add one-time event listener
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2149)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2147)
 
 ```typescript
 public once(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): void
@@ -16410,7 +16482,7 @@ public once(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): voi
 
 Remove event listener
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2156)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2154)
 
 ```typescript
 public off(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): void
@@ -16420,7 +16492,7 @@ public off(event: ReportEvent, listener: ModuleEventListener<ReportEvent>): void
 
 Emit event
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2163)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2161)
 
 ```typescript
 public emit(event: ReportEvent, data?: any): void
@@ -16430,7 +16502,7 @@ public emit(event: ReportEvent, data?: any): void
 
 Remove all listeners for an event or all events
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2170)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2168)
 
 ```typescript
 public removeAllListeners(event?: ReportEvent): void
@@ -16440,7 +16512,7 @@ public removeAllListeners(event?: ReportEvent): void
 
 Get listener count for an event
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2177)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2175)
 
 ```typescript
 public listenerCount(event: ReportEvent): number
@@ -16450,7 +16522,7 @@ public listenerCount(event: ReportEvent): number
 
 Get all events that have listeners
 
-[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2184)
+[Source](../../src/core/modules/schema/DatabaseReporter.ts#L2182)
 
 ```typescript
 public eventNames(): ReportEvent[]
@@ -18703,7 +18775,7 @@ Performs a comprehensive analysis of the entire database schema using real JDBC 
 including all tables, columns, indexes, constraints, and basic health assessment.
 Uses advanced caching with CacheManager when available for improved performance.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L1624)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L1643)
 
 ```typescript
 public async analyzeSchema(options?: Partial<SchemaAnalysisConfig>): Promise<DatabaseSchema>
@@ -18729,7 +18801,7 @@ Clears all cached analysis results to force fresh analysis on next request.
 This includes both advanced cache (CacheManager) and internal cache.
 This is useful when the database schema may have changed externally.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2023)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2042)
 
 ```typescript
 public async clearCache(pattern?: string): Promise<void>
@@ -18749,7 +18821,7 @@ Performs comprehensive analysis of a single table including
 column metadata, statistics, indexes, constraints, and relationships.
 Uses advanced caching with CacheManager when available for improved performance.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2074)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2093)
 
 ```typescript
 public async analyzeTable(tableName: string, options?: Partial<SchemaAnalysisConfig>): Promise<TableInfo>
@@ -18776,7 +18848,7 @@ Get basic optimization recommendations for the schema
 Analyzes the schema structure and provides basic actionable
 optimization recommendations focused on common performance issues.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2250)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2269)
 
 ```typescript
 public async getOptimizationRecommendations(tableNames?: string[]): Promise<OptimizationRecommendation[]>
@@ -18794,7 +18866,7 @@ public async getOptimizationRecommendations(tableNames?: string[]): Promise<Opti
 
 Get current configuration
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2322)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2341)
 
 ```typescript
 public getConfiguration(): SchemaAnalysisConfig | undefined
@@ -18806,7 +18878,7 @@ public getConfiguration(): SchemaAnalysisConfig | undefined
 
 Get ConnectionManager reference (for integration testing)
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2332)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2351)
 
 ```typescript
 public getConnectionManager(): ConnectionManager | undefined
@@ -18818,7 +18890,7 @@ public getConnectionManager(): ConnectionManager | undefined
 
 Get last analysis timestamp
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2342)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2361)
 
 ```typescript
 public getLastAnalysisTime(): Date | undefined
@@ -18830,7 +18902,7 @@ public getLastAnalysisTime(): Date | undefined
 
 Get cache statistics
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2352)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2371)
 
 ```typescript
 public getCacheStats(): {
@@ -18846,7 +18918,7 @@ public getCacheStats(): {
 
 Destroy the schema analyzer and cleanup resources
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2377)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2396)
 
 ```typescript
 public async destroy(): Promise<void>
@@ -18858,7 +18930,7 @@ public async destroy(): Promise<void>
 
 Register a listener for every occurrence of the specified event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2411)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2430)
 
 ```typescript
 public on(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -18868,7 +18940,7 @@ public on(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
 
 Register a listener that is removed after its first event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2416)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2435)
 
 ```typescript
 public once(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -18878,7 +18950,7 @@ public once(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): voi
 
 Remove a previously registered listener for the specified event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2421)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2440)
 
 ```typescript
 public off(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
@@ -18888,7 +18960,7 @@ public off(event: ModuleEvent, listener: ModuleEventListener<ModuleEvent>): void
 
 Notify listeners registered for the specified event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2426)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2445)
 
 ```typescript
 public emit(event: ModuleEvent, data?: any): void
@@ -18898,7 +18970,7 @@ public emit(event: ModuleEvent, data?: any): void
 
 Remove all listeners, or only listeners for the supplied event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2431)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2450)
 
 ```typescript
 public removeAllListeners(event?: ModuleEvent): void
@@ -18908,7 +18980,7 @@ public removeAllListeners(event?: ModuleEvent): void
 
 Return the number of listeners registered for the specified event.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2436)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2455)
 
 ```typescript
 public listenerCount(event: ModuleEvent): number
@@ -18918,7 +18990,7 @@ public listenerCount(event: ModuleEvent): number
 
 Return the event names with registered listeners.
 
-[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2441)
+[Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L2460)
 
 ```typescript
 public eventNames(): ModuleEvent[]
@@ -19296,11 +19368,25 @@ CRITICAL FIX: Return rows in the format expected by tests
 public async query(sql: string, parameters: any[] = []): Promise<any[]>
 ```
 
+### TransactionContext.executeWriteBatch
+
+Execute a write batch as one prepared statement on the transaction connection.
+Retain JDBC update counts, including SUCCESS_NO_INFO (-2).
+Let a failure escape the transaction callback to roll back partial writes.
+
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L312)
+
+```typescript
+public async executeWriteBatch(batch: BatchParameters): Promise<Int32Array>
+```
+
+- **@param batch** Parameterized INSERT, UPDATE, DELETE or MERGE and its parameter sets.
+
 ### TransactionContext.executeBatch
 
 Execute a batch of SQL statements with enhanced error reporting
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L309)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L338)
 
 ```typescript
 public async executeBatch(batch: BatchParameters): Promise<BatchExecutionResult>
@@ -19311,7 +19397,7 @@ public async executeBatch(batch: BatchParameters): Promise<BatchExecutionResult>
 Create a savepoint within the transaction
 CRITICAL FIX: Always increment counter before using, regardless of whether name is provided
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L400)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L429)
 
 ```typescript
 public async createSavepoint(name?: string): Promise<string>
@@ -19322,7 +19408,7 @@ public async createSavepoint(name?: string): Promise<string>
 Rollback to a specific savepoint
 CRITICAL FIX: Properly handle savepoint rollback logic
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L473)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L502)
 
 ```typescript
 public async rollbackToSavepoint(savepointName: string): Promise<void>
@@ -19332,7 +19418,7 @@ public async rollbackToSavepoint(savepointName: string): Promise<void>
 
 Release a savepoint (no longer needed)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L544)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L573)
 
 ```typescript
 public async releaseSavepoint(savepointName: string): Promise<void>
@@ -19342,7 +19428,7 @@ public async releaseSavepoint(savepointName: string): Promise<void>
 
 Get list of active savepoints
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L601)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L630)
 
 ```typescript
 public getActiveSavepoints(): SavepointInfo[]
@@ -19352,7 +19438,7 @@ public getActiveSavepoints(): SavepointInfo[]
 
 Commit the transaction
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L608)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L637)
 
 ```typescript
 public async commit(): Promise<void>
@@ -19362,7 +19448,7 @@ public async commit(): Promise<void>
 
 Rollback the transaction
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L628)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L657)
 
 ```typescript
 public async rollback(reason?: string): Promise<void>
@@ -19372,7 +19458,7 @@ public async rollback(reason?: string): Promise<void>
 
 Add event listener (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L653)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L682)
 
 ```typescript
 public on(event: TransactionEvent, listener: (event: TransactionEvent, data?: any) => void): void
@@ -19382,7 +19468,7 @@ public on(event: TransactionEvent, listener: (event: TransactionEvent, data?: an
 
 Add one-time event listener (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L660)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L689)
 
 ```typescript
 public once(event: TransactionEvent, listener: (event: TransactionEvent, data?: any) => void): void
@@ -19392,7 +19478,7 @@ public once(event: TransactionEvent, listener: (event: TransactionEvent, data?: 
 
 Remove event listener (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L667)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L696)
 
 ```typescript
 public off(event: TransactionEvent, listener: (event: TransactionEvent, data?: any) => void): void
@@ -19402,7 +19488,7 @@ public off(event: TransactionEvent, listener: (event: TransactionEvent, data?: a
 
 Emit event (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L674)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L703)
 
 ```typescript
 public emit(event: TransactionEvent, data?: any): void
@@ -19412,7 +19498,7 @@ public emit(event: TransactionEvent, data?: any): void
 
 Remove all listeners for an event (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L681)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L710)
 
 ```typescript
 public removeAllListeners(event?: TransactionEvent): void
@@ -19422,7 +19508,7 @@ public removeAllListeners(event?: TransactionEvent): void
 
 Get listener count for an event (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L688)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L717)
 
 ```typescript
 public listenerCount(event: TransactionEvent): number
@@ -19432,7 +19518,7 @@ public listenerCount(event: TransactionEvent): number
 
 Get all events that have listeners (delegates to TransactionManager)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L695)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L724)
 
 ```typescript
 public eventNames(): TransactionEvent[]
@@ -19442,7 +19528,7 @@ public eventNames(): TransactionEvent[]
 
 Listen to savepoint events only
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L702)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L731)
 
 ```typescript
 public onSavepointEvent(
@@ -19455,7 +19541,7 @@ public onSavepointEvent(
 
 Listen to transaction-specific events only (filtered by this transaction ID)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L712)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L741)
 
 ```typescript
 public onTransactionEvent(
@@ -19468,7 +19554,7 @@ public onTransactionEvent(
 
 Get transaction-specific listener count
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L729)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L758)
 
 ```typescript
 public getTransactionListenerCount(): number
@@ -19478,7 +19564,7 @@ public getTransactionListenerCount(): number
 
 Get comprehensive transaction debug information
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L741)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L770)
 
 ```typescript
 public getDebugInfo(): {
@@ -19502,7 +19588,7 @@ public getDebugInfo(): {
 
 Reset query statistics (useful for debugging and testing)
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L780)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L809)
 
 ```typescript
 public resetStatistics(): void
@@ -19512,7 +19598,7 @@ public resetStatistics(): void
 
 Check if the transaction context is healthy
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L796)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L825)
 
 ```typescript
 public isHealthy(): boolean
@@ -19522,7 +19608,7 @@ public isHealthy(): boolean
 
 Get a summary of savepoint usage
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L808)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L837)
 
 ```typescript
 public getSavepointSummary(): {
@@ -19539,7 +19625,7 @@ Closes this context and its savepoints before its JDBC session is returned to th
 Called by the owning TransactionManager during completion or emergency cleanup.
 This state change performs no logging or I/O so it cannot prevent session release.
 
-[Source](../../src/core/modules/transactions/TransactionContext.ts#L850)
+[Source](../../src/core/modules/transactions/TransactionContext.ts#L879)
 
 ```typescript
 public invalidate(): void
@@ -20707,6 +20793,1629 @@ export function debounce<T extends (...args: any[]) => any>(
 
 - **@returns** The debounced function.
 
+## src/sdk/BinaryCell.ts
+
+### PopulatedBinaryCell
+
+Snapshot of a non-null binary cell.
+
+[Source](../../src/sdk/BinaryCell.ts#L7)
+
+```typescript
+export interface PopulatedBinaryCell {
+```
+
+### PopulatedBinaryCell.bytes
+
+Independent copy of the stored bytes.
+
+[Source](../../src/sdk/BinaryCell.ts#L9)
+
+```typescript
+readonly bytes: Buffer;
+```
+
+### PopulatedBinaryCell.revision
+
+SHA-256 of the stored bytes.
+
+[Source](../../src/sdk/BinaryCell.ts#L11)
+
+```typescript
+readonly revision: string;
+```
+
+### PopulatedBinaryCell.inspection
+
+Decoder outcome, including a diagnostic for malformed input.
+
+[Source](../../src/sdk/BinaryCell.ts#L13)
+
+```typescript
+readonly inspection: BinaryInspection;
+```
+
+### BinaryCell
+
+Snapshot of one SQL cell. A SQL NULL has neither a byte revision nor a decode result.
+
+[Source](../../src/sdk/BinaryCell.ts#L17)
+
+```typescript
+export type BinaryCell = PopulatedBinaryCell | { readonly bytes: null; readonly revision: null; readonly inspection: null };
+```
+
+### PreparedBinaryEdit
+
+Candidate binary edit bound to the exact cell revision read during preparation.
+
+[Source](../../src/sdk/BinaryCell.ts#L20)
+
+```typescript
+export interface PreparedBinaryEdit {
+```
+
+### PreparedBinaryEdit.field
+
+Field being edited.
+
+[Source](../../src/sdk/BinaryCell.ts#L22)
+
+```typescript
+readonly field: BinaryField;
+```
+
+### PreparedBinaryEdit.id
+
+Exact decimal primary key.
+
+[Source](../../src/sdk/BinaryCell.ts#L24)
+
+```typescript
+readonly id: string;
+```
+
+### PreparedBinaryEdit.before
+
+Current cell preview, including any decode diagnostic.
+
+[Source](../../src/sdk/BinaryCell.ts#L26)
+
+```typescript
+readonly before: BinaryCell;
+```
+
+### PreparedBinaryEdit.after
+
+Candidate cell preview.
+
+[Source](../../src/sdk/BinaryCell.ts#L28)
+
+```typescript
+readonly after: PopulatedBinaryCell;
+```
+
+### PreparedBinaryEdit.apply
+
+Execute a conditional update and throw ConflictError if the cell has changed or disappeared.
+
+[Source](../../src/sdk/BinaryCell.ts#L30)
+
+```typescript
+apply(): Promise<void>;
+```
+
+### snapshotBinaryCell
+
+Snapshot a present cell without sharing its storage with the caller.
+
+[Source](../../src/sdk/BinaryCell.ts#L34)
+
+```typescript
+export function snapshotBinaryCell(field: BinaryField, value: Int8Array | Uint8Array, profile?: DatabaseProfile): PopulatedBinaryCell;
+```
+
+### snapshotBinaryCell
+
+Snapshot a cell that can contain SQL NULL.
+
+[Source](../../src/sdk/BinaryCell.ts#L36)
+
+```typescript
+export function snapshotBinaryCell(field: BinaryField, value: Int8Array | Uint8Array | null, profile?: DatabaseProfile): BinaryCell;
+```
+
+### snapshotBinaryCell
+
+Detach stored bytes before decoding and hashing.
+
+[Source](../../src/sdk/BinaryCell.ts#L38)
+
+```typescript
+export function snapshotBinaryCell(field: BinaryField, value: Int8Array | Uint8Array | null,
+    profile?: DatabaseProfile): BinaryCell
+```
+
+## src/sdk/Catalog.ts
+
+### TableName
+
+Supported table identifier.
+
+[Source](../../src/sdk/Catalog.ts#L8)
+
+```typescript
+export type TableName = keyof TableRows;
+```
+
+### TableColumn
+
+Column identifiers for a particular table.
+
+[Source](../../src/sdk/Catalog.ts#L11)
+
+```typescript
+export type TableColumn<T extends TableName> = Extract<keyof TableRows[T], string>;
+```
+
+### BinaryField
+
+Exact identifiers of the binary columns with a Decoder codec and a single ID key.
+
+[Source](../../src/sdk/Catalog.ts#L24)
+
+```typescript
+export type BinaryField = keyof typeof binary;
+```
+
+### binaryColumn
+
+Resolve a known VARBINARY cell location to its fixed SQL identifiers.
+
+[Source](../../src/sdk/Catalog.ts#L27)
+
+```typescript
+export function binaryColumn(field: BinaryField): { table: TableName; column: string }
+```
+
+### tableSchema
+
+Return the model contract for an exact, supported table identifier.
+
+[Source](../../src/sdk/Catalog.ts#L34)
+
+```typescript
+export function tableSchema(table: TableName)
+```
+
+### tableColumn
+
+Resolve a column to a model definition before using its name in SQL.
+
+[Source](../../src/sdk/Catalog.ts#L40)
+
+```typescript
+export function tableColumn(table: TableName, name: string)
+```
+
+### explainColumn
+
+Describe a column and the foreign keys in which it participates.
+
+[Source](../../src/sdk/Catalog.ts#L47)
+
+```typescript
+export function explainColumn(table: TableName, name: string)
+```
+
+### LiveColumn
+
+Column metadata returned by HSQLDB INFORMATION_SCHEMA.
+
+[Source](../../src/sdk/Catalog.ts#L55)
+
+```typescript
+export interface LiveColumn {
+```
+
+### LiveColumn.name
+
+SQL column name.
+
+[Source](../../src/sdk/Catalog.ts#L57)
+
+```typescript
+name: string;
+```
+
+### LiveColumn.type
+
+SQL type name.
+
+[Source](../../src/sdk/Catalog.ts#L59)
+
+```typescript
+type: string;
+```
+
+### LiveColumn.nullable
+
+Whether SQL NULL is allowed.
+
+[Source](../../src/sdk/Catalog.ts#L61)
+
+```typescript
+nullable: boolean;
+```
+
+### ColumnDifference
+
+A discrepancy between a live table and its SDK model.
+
+[Source](../../src/sdk/Catalog.ts#L65)
+
+```typescript
+export interface ColumnDifference {
+```
+
+### ColumnDifference.column
+
+Column involved in the discrepancy.
+
+[Source](../../src/sdk/Catalog.ts#L67)
+
+```typescript
+column: string;
+```
+
+### ColumnDifference.property
+
+Aspect of the contract that changed.
+
+[Source](../../src/sdk/Catalog.ts#L69)
+
+```typescript
+property: 'missing' | 'extra' | 'type' | 'nullable';
+```
+
+### ColumnDifference.expected
+
+Expected model value.
+
+[Source](../../src/sdk/Catalog.ts#L71)
+
+```typescript
+expected?: string | boolean;
+```
+
+### ColumnDifference.actual
+
+Observed JDBC metadata value.
+
+[Source](../../src/sdk/Catalog.ts#L73)
+
+```typescript
+actual?: string | boolean;
+```
+
+### compareColumns
+
+Compare a supported table with live column names, type families and declared nullability.
+
+[Source](../../src/sdk/Catalog.ts#L86)
+
+```typescript
+export function compareColumns(table: TableName, live: readonly LiveColumn[]): ColumnDifference[]
+```
+
+## src/sdk/Diagnostics.ts
+
+### SDKDecodeDiagnostic
+
+Decoder error code and location, with human-readable parser text omitted.
+
+[Source](../../src/sdk/Diagnostics.ts#L5)
+
+```typescript
+export type SDKDecodeDiagnostic = Omit<DecodeDiagnostic, 'message'>;
+```
+
+### diagnosticLocation
+
+Copy only the stable diagnostic fields from a decoder result.
+
+[Source](../../src/sdk/Diagnostics.ts#L8)
+
+```typescript
+export function diagnosticLocation({ code, offset, path, format, version, field }: DecodeDiagnostic): SDKDecodeDiagnostic
+```
+
+### decoderErrorLocation
+
+Extract a Decoder exception's code and location, using the supplied field if necessary.
+
+[Source](../../src/sdk/Diagnostics.ts#L13)
+
+```typescript
+export function decoderErrorLocation(error: DecodeError, field?: string): SDKDecodeDiagnostic
+```
+
+## src/sdk/Doctor.ts
+
+### DoctorCheck
+
+One actionable installation check.
+
+[Source](../../src/sdk/Doctor.ts#L9)
+
+```typescript
+export interface DoctorCheck {
+```
+
+### DoctorCheck.name
+
+Stable check name.
+
+[Source](../../src/sdk/Doctor.ts#L11)
+
+```typescript
+name: string;
+```
+
+### DoctorCheck.ok
+
+Whether the prerequisite is available.
+
+[Source](../../src/sdk/Doctor.ts#L13)
+
+```typescript
+ok: boolean;
+```
+
+### DoctorCheck.detail
+
+Remediation or status message.
+
+[Source](../../src/sdk/Doctor.ts#L15)
+
+```typescript
+detail: string;
+```
+
+### DoctorCheck.required
+
+Whether this check prevents JDBC use.
+
+[Source](../../src/sdk/Doctor.ts#L17)
+
+```typescript
+required: boolean;
+```
+
+### doctor
+
+Test Java, the native bridge, the driver, the optional reader and the requested world.
+
+[Source](../../src/sdk/Doctor.ts#L21)
+
+```typescript
+export async function doctor(starmadeDir: string, worldName: string): Promise<DoctorCheck[]>
+```
+
+## src/sdk/DocumentEdits.ts
+
+### EntityTagChange
+
+A Tag replacement at the original wire position.
+
+[Source](../../src/sdk/DocumentEdits.ts#L23)
+
+```typescript
+export interface EntityTagChange {
+```
+
+### EntityTagChange.path
+
+Zero-based wire indices of the replaced Tag.
+
+[Source](../../src/sdk/DocumentEdits.ts#L25)
+
+```typescript
+readonly path: TagPath;
+```
+
+### EntityTagChange.before
+
+Tag at the selected position in the original document.
+
+[Source](../../src/sdk/DocumentEdits.ts#L27)
+
+```typescript
+readonly before: Tag;
+```
+
+### EntityTagChange.after
+
+Replacement with the original wire name and type.
+
+[Source](../../src/sdk/DocumentEdits.ts#L29)
+
+```typescript
+readonly after: Tag;
+```
+
+### prepareEntityTagEdit
+
+Replace one Tag in a Tag document, keeping its envelope and other fields.
+
+[Source](../../src/sdk/DocumentEdits.ts#L33)
+
+```typescript
+export function prepareEntityTagEdit(source: Uint8Array, path: TagPath, replacement: Tag,
+    options: Omit<OpenDocumentOptions<'tag'>, 'format'> = {}): PreparedPatch<Uint8Array, EntityTagChange>
+```
+
+### preparePlayerInventoryEdit
+
+Preview slot changes and stage an exact-byte patch for a player-state file.
+
+[Source](../../src/sdk/DocumentEdits.ts#L45)
+
+```typescript
+export function preparePlayerInventoryEdit(source: Uint8Array, edits: Iterable<InventorySlotEdit>,
+    options: Omit<OpenDocumentOptions<'player-state'>, 'format'> & { maxEdits?: number } = {})
+```
+
+### BlockDefinitionEditInspection
+
+Validated before/after fields, or every invalid field reported by Decoder.
+
+[Source](../../src/sdk/DocumentEdits.ts#L55)
+
+```typescript
+export type BlockDefinitionEditInspection =
+```
+
+### inspectBlockDefinitionEdit
+
+Preview an individual catalogue edit with field-level diagnostics suitable for a developer tool.
+
+[Source](../../src/sdk/DocumentEdits.ts#L60)
+
+```typescript
+export function inspectBlockDefinitionEdit(block: BlockDefinition, update: BlockDefinitionUpdate): BlockDefinitionEditInspection
+```
+
+## src/sdk/EntityInspector.ts
+
+### entityColumns
+
+Columns used by the inspector in all supported worlds.
+
+[Source](../../src/sdk/EntityInspector.ts#L12)
+
+```typescript
+export const entityColumns = ['ID', 'UID', 'NAME', 'TYPE', 'X', 'Y', 'Z', 'FACTION'] as const;
+```
+
+### EntityDocumentResource
+
+Local path or in-memory bytes provided by the caller, with Decoder budgets and factories.
+
+[Source](../../src/sdk/EntityInspector.ts#L15)
+
+```typescript
+export interface EntityDocumentResource {
+```
+
+### EntityDocumentResource.kind
+
+Open and decode one document. This is the default when kind is omitted.
+
+[Source](../../src/sdk/EntityInspector.ts#L17)
+
+```typescript
+readonly kind?: 'document';
+```
+
+### EntityDocumentResource.source
+
+Existing local document path or bytes.
+
+[Source](../../src/sdk/EntityInspector.ts#L19)
+
+```typescript
+readonly source: string | Uint8Array;
+```
+
+### EntityDocumentResource.options
+
+Explicit format or filename hint, per-read Tag factories and Decoder limits.
+
+[Source](../../src/sdk/EntityInspector.ts#L21)
+
+```typescript
+readonly options?: OpenDocumentOptions;
+```
+
+### EntityDocumentResource.tagPaths
+
+Enumerate the wire paths of a Tag document with an explicit traversal budget.
+
+[Source](../../src/sdk/EntityInspector.ts#L23)
+
+```typescript
+readonly tagPaths?: Pick<TagReadOptions, 'maxDepth' | 'maxNodes'>;
+```
+
+### EntityBlueprintManifestResource
+
+Metadata-only inspection of a folder or archive, with deferred region reads.
+
+[Source](../../src/sdk/EntityInspector.ts#L27)
+
+```typescript
+export interface EntityBlueprintManifestResource {
+```
+
+### EntityBlueprintManifestResource.kind
+
+Scan metadata while deferring geometry.
+
+[Source](../../src/sdk/EntityInspector.ts#L29)
+
+```typescript
+readonly kind: 'blueprint-manifest';
+```
+
+### EntityBlueprintManifestResource.source
+
+Local blueprint folder or archive path.
+
+[Source](../../src/sdk/EntityInspector.ts#L31)
+
+```typescript
+readonly source: string;
+```
+
+### EntityBlueprintManifestResource.options
+
+Scan and stream budgets, source kind and local Tag factories.
+
+[Source](../../src/sdk/EntityInspector.ts#L33)
+
+```typescript
+readonly options?: BlueprintManifestOptions;
+```
+
+### EntityBlueprintCheckResource
+
+Full blueprint validation with an optional block ID translation between installations.
+
+[Source](../../src/sdk/EntityInspector.ts#L37)
+
+```typescript
+export interface EntityBlueprintCheckResource {
+```
+
+### EntityBlueprintCheckResource.kind
+
+Load geometry and check references.
+
+[Source](../../src/sdk/EntityInspector.ts#L39)
+
+```typescript
+readonly kind: 'blueprint-check';
+```
+
+### EntityBlueprintCheckResource.source
+
+Local blueprint path or archive bytes.
+
+[Source](../../src/sdk/EntityInspector.ts#L41)
+
+```typescript
+readonly source: string | Uint8Array;
+```
+
+### EntityBlueprintCheckResource.options
+
+Parsing options. If omitted, normal Decoder format discovery applies.
+
+[Source](../../src/sdk/EntityInspector.ts#L43)
+
+```typescript
+readonly options?: OpenDocumentOptions<'sment' | 'blueprint-folder'>;
+```
+
+### EntityBlueprintCheckResource.references
+
+Destination catalogue and diagnostic budget for the reference check.
+
+[Source](../../src/sdk/EntityInspector.ts#L45)
+
+```typescript
+readonly references?: Parameters<typeof validateBlueprintReferences>[1];
+```
+
+### EntityBlueprintCheckResource.remap
+
+Source and target namespaces for previewing block ID translations.
+
+[Source](../../src/sdk/EntityInspector.ts#L47)
+
+```typescript
+readonly remap?: { readonly source: BlockIdTable; readonly target: BlockIdTable };
+```
+
+### EntitySmd3SlotResource
+
+Targeted inspection of one segment in a fixed region revision.
+
+[Source](../../src/sdk/EntityInspector.ts#L51)
+
+```typescript
+export interface EntitySmd3SlotResource {
+```
+
+### EntitySmd3SlotResource.kind
+
+Read one slot through the supplied range adapter.
+
+[Source](../../src/sdk/EntityInspector.ts#L53)
+
+```typescript
+readonly kind: 'smd3-slot';
+```
+
+### EntitySmd3SlotResource.source
+
+Fixed region revision supporting exact reads by byte offset.
+
+[Source](../../src/sdk/EntityInspector.ts#L55)
+
+```typescript
+readonly source: RandomAccessSource;
+```
+
+### EntitySmd3SlotResource.slot
+
+Zero-based slot in the SMD3 region table.
+
+[Source](../../src/sdk/EntityInspector.ts#L57)
+
+```typescript
+readonly slot: number;
+```
+
+### EntitySmd3SlotResource.options
+
+Resource limits and optional cancellation signal.
+
+[Source](../../src/sdk/EntityInspector.ts#L59)
+
+```typescript
+readonly options?: Smd3StreamOptions;
+```
+
+### EntityResource
+
+Resource selected independently of the SQL row.
+
+[Source](../../src/sdk/EntityInspector.ts#L63)
+
+```typescript
+export type EntityResource = EntityDocumentResource | EntityBlueprintManifestResource |
+```
+
+### BlueprintCheck
+
+Blueprint document with explicit cross-resource and optional translation previews.
+
+[Source](../../src/sdk/EntityInspector.ts#L67)
+
+```typescript
+export interface BlueprintCheck {
+```
+
+### BlueprintCheck.document
+
+Typed Decoder blueprint.
+
+[Source](../../src/sdk/EntityInspector.ts#L69)
+
+```typescript
+readonly document: OpenedDocument<'sment' | 'blueprint-folder'>;
+```
+
+### BlueprintCheck.issues
+
+Header, geometry, controller and docking reference issues from Decoder.
+
+[Source](../../src/sdk/EntityInspector.ts#L71)
+
+```typescript
+readonly issues: readonly BlueprintReferenceIssue[];
+```
+
+### BlueprintCheck.remap
+
+Name-based translation for occupied block IDs, if requested.
+
+[Source](../../src/sdk/EntityInspector.ts#L73)
+
+```typescript
+readonly remap?: readonly BlockIdResolution[];
+```
+
+### EntityResourceInspection
+
+Resource outcome with an exact result for the selected inspection mode.
+
+[Source](../../src/sdk/EntityInspector.ts#L77)
+
+```typescript
+export type EntityResourceInspection =
+```
+
+### EntityInspection
+
+A minimal entity projection and optional inspection of a caller-selected resource.
+
+[Source](../../src/sdk/EntityInspector.ts#L85)
+
+```typescript
+export interface EntityInspection {
+```
+
+### EntityInspection.entity
+
+Entity row with its exact decimal ID and sector coordinates.
+
+[Source](../../src/sdk/EntityInspector.ts#L87)
+
+```typescript
+readonly entity: Pick<TableRows['ENTITIES'], typeof entityColumns[number]>;
+```
+
+### EntityInspection.resource
+
+Document associated by the caller. Missing when no resource was supplied.
+
+[Source](../../src/sdk/EntityInspector.ts#L89)
+
+```typescript
+readonly resource?: EntityResourceInspection;
+```
+
+### inspectEntityResource
+
+Inspect one explicitly chosen resource and report structured errors. Cancellation of range reads rejects.
+
+[Source](../../src/sdk/EntityInspector.ts#L117)
+
+```typescript
+export async function inspectEntityResource(resource: EntityResource): Promise<EntityResourceInspection>
+```
+
+## src/sdk/Preview.ts
+
+### inspectBinary
+
+Inspect a binary column without mutating its bytes.
+
+[Source](../../src/sdk/Preview.ts#L19)
+
+```typescript
+export function inspectBinary(field: BinaryField, bytes: Int8Array | Uint8Array, profile: DatabaseProfile = 'current')
+```
+
+### BinaryInspection
+
+Result of decoding a known SQL column, including the location of malformed data.
+
+[Source](../../src/sdk/Preview.ts#L33)
+
+```typescript
+export type BinaryInspection =
+```
+
+### tryInspectBinary
+
+Inspect a binary column and report malformed data as a structured diagnostic.
+
+[Source](../../src/sdk/Preview.ts#L38)
+
+```typescript
+export function tryInspectBinary(field: BinaryField, bytes: Int8Array | Uint8Array,
+    profile?: DatabaseProfile): BinaryInspection
+```
+
+### PreviewDiff
+
+Difference between two values read from the preview world.
+
+[Source](../../src/sdk/Preview.ts#L48)
+
+```typescript
+export interface PreviewDiff<T> {
+```
+
+### PreviewDiff.before
+
+Value before the edit.
+
+[Source](../../src/sdk/Preview.ts#L50)
+
+```typescript
+before: T;
+```
+
+### PreviewDiff.after
+
+Value after the edit.
+
+[Source](../../src/sdk/Preview.ts#L52)
+
+```typescript
+after: T;
+```
+
+### PreviewDiff.changed
+
+Whether the two values differ.
+
+[Source](../../src/sdk/Preview.ts#L54)
+
+```typescript
+changed: boolean;
+```
+
+### diffBinary
+
+Decode both binary revisions and describe their exact byte differences.
+
+[Source](../../src/sdk/Preview.ts#L58)
+
+```typescript
+export function diffBinary(field: BinaryField, before: Int8Array | Uint8Array, after: Int8Array | Uint8Array,
+    profile: DatabaseProfile = 'current')
+```
+
+### previewWrite
+
+Preview an edit on a caller-supplied offline world snapshot.
+Only plain database files are copied. The observation can be a row, query or related model projection.
+
+[Source](../../src/sdk/Preview.ts#L73)
+
+```typescript
+export async function previewWrite<T>(
+    snapshot: Pick<HSQLManagerConfiguration, 'starmadeDir' | 'worldName'>,
+    observe: (db: StarMadeDB) => Promise<T>,
+    edit: (db: StarMadeDB) => Promise<void>
+): Promise<PreviewDiff<T>>
+```
+
+## src/sdk/StarMadeDB.ts
+
+### EqualityFilters
+
+Values accepted by the equality filter for each column.
+
+[Source](../../src/sdk/StarMadeDB.ts#L16)
+
+```typescript
+export type EqualityFilters<T extends TableName> = Partial<{ [K in keyof TableRows[T]]: TableRows[T][K] } >;
+```
+
+### SelectOptions
+
+Typed projection and optional selection criteria.
+
+[Source](../../src/sdk/StarMadeDB.ts#L19)
+
+```typescript
+export interface SelectOptions<T extends TableName> {
+```
+
+### SelectOptions.where
+
+Equality filters applied together. Null uses IS NULL.
+
+[Source](../../src/sdk/StarMadeDB.ts#L21)
+
+```typescript
+where?: EqualityFilters<T>;
+```
+
+### SelectOptions.orderBy
+
+Column to order by.
+
+[Source](../../src/sdk/StarMadeDB.ts#L23)
+
+```typescript
+orderBy?: TableColumn<T>;
+```
+
+### SelectOptions.direction
+
+Order direction.
+
+[Source](../../src/sdk/StarMadeDB.ts#L25)
+
+```typescript
+direction?: 'ASC' | 'DESC';
+```
+
+### SelectOptions.limit
+
+Maximum returned rows, from 1 to 1000.
+
+[Source](../../src/sdk/StarMadeDB.ts#L27)
+
+```typescript
+limit?: number;
+```
+
+### SDKQueryDiagnostic
+
+Query diagnostics that expose timings and counts without SQL or bound values.
+
+[Source](../../src/sdk/StarMadeDB.ts#L31)
+
+```typescript
+export interface SDKQueryDiagnostic {
+```
+
+### SDKQueryDiagnostic.elapsedMs
+
+Elapsed time including validation and pool acquisition.
+
+[Source](../../src/sdk/StarMadeDB.ts#L33)
+
+```typescript
+elapsedMs: number;
+```
+
+### SDKQueryDiagnostic.jdbcMs
+
+Time spent in the driver, including row conversion.
+
+[Source](../../src/sdk/StarMadeDB.ts#L35)
+
+```typescript
+jdbcMs: number;
+```
+
+### SDKQueryDiagnostic.poolMs
+
+Time spent acquiring a JDBC connection.
+
+[Source](../../src/sdk/StarMadeDB.ts#L37)
+
+```typescript
+poolMs: number;
+```
+
+### SDKQueryDiagnostic.rowCount
+
+Rows returned.
+
+[Source](../../src/sdk/StarMadeDB.ts#L39)
+
+```typescript
+rowCount: number;
+```
+
+### SDKQueryDiagnostic.fromCache
+
+Whether the parameterized path used a cached result.
+
+[Source](../../src/sdk/StarMadeDB.ts#L41)
+
+```typescript
+fromCache: boolean;
+```
+
+### SDKErrorInfo
+
+Stable error fields suitable for a developer tool.
+
+[Source](../../src/sdk/StarMadeDB.ts#L45)
+
+```typescript
+export interface SDKErrorInfo extends Omit<SDKDecodeDiagnostic, 'code'> {
+```
+
+### SDKErrorInfo.step
+
+Caller-supplied step name.
+
+[Source](../../src/sdk/StarMadeDB.ts#L47)
+
+```typescript
+step: string;
+```
+
+### SDKErrorInfo.code
+
+SDK or decoder error code.
+
+[Source](../../src/sdk/StarMadeDB.ts#L49)
+
+```typescript
+code: string;
+```
+
+### SDKErrorInfo.sqlState
+
+SQLSTATE if supplied by the error.
+
+[Source](../../src/sdk/StarMadeDB.ts#L51)
+
+```typescript
+sqlState?: string;
+```
+
+### describeSDKError
+
+Extract safe error details without exposing SQL, bound values or stack traces.
+
+[Source](../../src/sdk/StarMadeDB.ts#L55)
+
+```typescript
+export function describeSDKError(error: unknown, step: string): SDKErrorInfo
+```
+
+### RowId
+
+An exact SQL BIGINT represented as a decimal string, bigint, or safe integer.
+
+[Source](../../src/sdk/StarMadeDB.ts#L63)
+
+```typescript
+export type RowId = string | bigint | number;
+```
+
+### FleetMemberView
+
+A fleet member and its optionally loaded entity.
+
+[Source](../../src/sdk/StarMadeDB.ts#L76)
+
+```typescript
+export interface FleetMemberView {
+```
+
+### FleetMemberView.member
+
+Fleet membership record.
+
+[Source](../../src/sdk/StarMadeDB.ts#L78)
+
+```typescript
+member: FleetMembersModel;
+```
+
+### FleetMemberView.entity
+
+Unloaded when omitted, null when the entity is absent.
+
+[Source](../../src/sdk/StarMadeDB.ts#L80)
+
+```typescript
+entity?: EntitiesModel | null;
+```
+
+### FleetView
+
+A fleet with optionally loaded members.
+
+[Source](../../src/sdk/StarMadeDB.ts#L84)
+
+```typescript
+export interface FleetView {
+```
+
+### FleetView.fleet
+
+Fleet record.
+
+[Source](../../src/sdk/StarMadeDB.ts#L86)
+
+```typescript
+fleet: FleetsModel;
+```
+
+### FleetView.members
+
+Unloaded when omitted, empty when the fleet has no members.
+
+[Source](../../src/sdk/StarMadeDB.ts#L88)
+
+```typescript
+members?: FleetMemberView[];
+```
+
+### FleetLoadOptions
+
+Follow-up options for fleet relation loading.
+
+[Source](../../src/sdk/StarMadeDB.ts#L92)
+
+```typescript
+export interface FleetLoadOptions {
+```
+
+### FleetLoadOptions.include
+
+Include memberships and optionally follow them to their entities.
+
+[Source](../../src/sdk/StarMadeDB.ts#L94)
+
+```typescript
+include?: readonly ('members' | 'members.entity')[];
+```
+
+### SDKControllers
+
+Controllers initialized by the facade.
+
+[Source](../../src/sdk/StarMadeDB.ts#L98)
+
+```typescript
+export type SDKControllers = { [K in TableName]: InstanceType<typeof ControllerClasses[K]> };
+```
+
+### StarMadeDB
+
+A connected StarMade world with scoped lifetime and typed read helpers.
+
+[Source](../../src/sdk/StarMadeDB.ts#L101)
+
+```typescript
+export class StarMadeDB {
+```
+
+### StarMadeDB.open
+
+Open a world. Existing connection defaults apply, including read-only access.
+
+[Source](../../src/sdk/StarMadeDB.ts#L116)
+
+```typescript
+public static async open(config: HSQLManagerConfiguration): Promise<StarMadeDB>
+```
+
+### StarMadeDB.withDatabase
+
+Close the world even when a callback fails.
+
+[Source](../../src/sdk/StarMadeDB.ts#L133)
+
+```typescript
+public static async withDatabase<T>(config: HSQLManagerConfiguration, run: (db: StarMadeDB) => Promise<T>): Promise<T>
+```
+
+### StarMadeDB.close
+
+Release the connection pool and all registered modules.
+
+[Source](../../src/sdk/StarMadeDB.ts#L140)
+
+```typescript
+public async close(): Promise<void>
+```
+
+### StarMadeDB.controller
+
+Get the existing typed controller for a table, initializing it on first use.
+
+[Source](../../src/sdk/StarMadeDB.ts#L145)
+
+```typescript
+public async controller<T extends TableName>(table: T): Promise<SDKControllers[T]>
+```
+
+### StarMadeDB.select
+
+Select a typed projection with an equality filter, ordering and a bounded limit.
+
+[Source](../../src/sdk/StarMadeDB.ts#L157)
+
+```typescript
+public async select<T extends TableName, C extends TableColumn<T>>(
+        table: T, columns: readonly C[], options: SelectOptions<T> = {}
+    ): Promise<Array<Pick<TableRows[T], C>>>
+```
+
+### StarMadeDB.selectWithDiagnostics
+
+Select a projection and return timings and row counts without exposing values.
+
+[Source](../../src/sdk/StarMadeDB.ts#L164)
+
+```typescript
+public async selectWithDiagnostics<T extends TableName, C extends TableColumn<T>>(
+        table: T, columns: readonly C[], options: SelectOptions<T> = {}
+    ): Promise<{ rows: Array<Pick<TableRows[T], C>>; diagnostic: SDKQueryDiagnostic }>
+```
+
+### StarMadeDB.readBinaryCell
+
+Read one supported SQL binary cell with a byte revision and a Decoder outcome.
+
+[Source](../../src/sdk/StarMadeDB.ts#L189)
+
+```typescript
+public async readBinaryCell(field: BinaryField, id: RowId, profile?: DatabaseProfile): Promise<BinaryCell | null>
+```
+
+### StarMadeDB.prepareBinaryEdit
+
+Prepare an edit for a previously observed byte revision. An existing SQL NULL has a null revision.
+
+[Source](../../src/sdk/StarMadeDB.ts#L202)
+
+```typescript
+public async prepareBinaryEdit(field: BinaryField, id: RowId, expectedRevision: string | null,
+        replacement: Int8Array | Uint8Array, profile?: DatabaseProfile): Promise<PreparedBinaryEdit>
+```
+
+- **@throws** If the row disappeared or its revision no longer matches.
+
+- **@throws** If the replacement bytes do not decode.
+
+### StarMadeDB.inspectEntity
+
+Inspect a single entity and optionally open a document chosen by the caller.
+
+[Source](../../src/sdk/StarMadeDB.ts#L222)
+
+```typescript
+public async inspectEntity(id: RowId, resource?: EntityResource): Promise<EntityInspection | null>
+```
+
+### StarMadeDB.page
+
+Read a page ordered by a single integer primary key and return an exact resume token.
+
+[Source](../../src/sdk/StarMadeDB.ts#L229)
+
+```typescript
+public async page<T extends TableName, C extends TableColumn<T>>(
+        table: T, columns: readonly C[], options: { limit?: number; cursor?: string } = {}
+    ): Promise<{ rows: Array<Pick<TableRows[T], C>>; nextCursor?: string }>
+```
+
+### StarMadeDB.findFleets
+
+Load fleets in input order and hydrate selected relations with grouped queries.
+
+[Source](../../src/sdk/StarMadeDB.ts#L254)
+
+```typescript
+public async findFleets(ids: readonly (number | bigint | string)[], options: FleetLoadOptions = {}): Promise<Array<FleetView | null>>
+```
+
+### StarMadeDB.schemaDiff
+
+Compare live column metadata against the SDK model for one table.
+
+[Source](../../src/sdk/StarMadeDB.ts#L282)
+
+```typescript
+public async schemaDiff(table: TableName)
+```
+
+### withDatabase
+
+Open, use and close a StarMade world.
+
+[Source](../../src/sdk/StarMadeDB.ts#L339)
+
+```typescript
+export const withDatabase = StarMadeDB.withDatabase;
+```
+
+## src/sdk/TableRows.d.ts
+
+### TableRows
+
+Row projection types indexed by table and column name.
+
+[Source](../../src/sdk/TableRows.d.ts#L3)
+
+```typescript
+export interface TableRows {
+```
+
+### TableRows.ENTITIES
+
+Projected values in ENTITIES.
+
+[Source](../../src/sdk/TableRows.d.ts#L5)
+
+```typescript
+ENTITIES: {
+```
+
+### TableRows.PLAYERS
+
+Projected values in PLAYERS.
+
+[Source](../../src/sdk/TableRows.d.ts#L46)
+
+```typescript
+PLAYERS: {
+```
+
+### TableRows.SECTORS
+
+Projected values in SECTORS.
+
+[Source](../../src/sdk/TableRows.d.ts#L59)
+
+```typescript
+SECTORS: {
+```
+
+### TableRows.SYSTEMS
+
+Projected values in SYSTEMS.
+
+[Source](../../src/sdk/TableRows.d.ts#L84)
+
+```typescript
+SYSTEMS: {
+```
+
+### TableRows.FLEETS
+
+Projected values in FLEETS.
+
+[Source](../../src/sdk/TableRows.d.ts#L115)
+
+```typescript
+FLEETS: {
+```
+
+### TableRows.FLEET_MEMBERS
+
+Projected values in FLEET_MEMBERS.
+
+[Source](../../src/sdk/TableRows.d.ts#L142)
+
+```typescript
+FLEET_MEMBERS: {
+```
+
+### TableRows.TRADE_NODES
+
+Projected values in TRADE_NODES.
+
+[Source](../../src/sdk/TableRows.d.ts#L161)
+
+```typescript
+TRADE_NODES: {
+```
+
+### TableRows.EFFECTS
+
+Projected values in EFFECTS.
+
+[Source](../../src/sdk/TableRows.d.ts#L188)
+
+```typescript
+EFFECTS: {
+```
+
+### TableRows.FTL
+
+Projected values in FTL.
+
+[Source](../../src/sdk/TableRows.d.ts#L199)
+
+```typescript
+FTL: {
+```
+
+### TableRows.MINES
+
+Projected values in MINES.
+
+[Source](../../src/sdk/TableRows.d.ts#L236)
+
+```typescript
+MINES: {
+```
+
+### TableRows.NPC_STATS
+
+Projected values in NPC_STATS.
+
+[Source](../../src/sdk/TableRows.d.ts#L269)
+
+```typescript
+NPC_STATS: {
+```
+
+### TableRows.PLAYER_MESSAGES
+
+Projected values in PLAYER_MESSAGES.
+
+[Source](../../src/sdk/TableRows.d.ts#L284)
+
+```typescript
+PLAYER_MESSAGES: {
+```
+
+### TableRows.TRADE_HISTORY
+
+Projected values in TRADE_HISTORY.
+
+[Source](../../src/sdk/TableRows.d.ts#L303)
+
+```typescript
+TRADE_HISTORY: {
+```
+
+### TableRows.VISIBILITY
+
+Projected values in VISIBILITY.
+
+[Source](../../src/sdk/TableRows.d.ts#L332)
+
+```typescript
+VISIBILITY: {
+```
+
+### TableRows.SECTORS_ITEMS
+
+Projected values in SECTORS_ITEMS.
+
+[Source](../../src/sdk/TableRows.d.ts#L345)
+
+```typescript
+SECTORS_ITEMS: {
+```
+
+### TableRows.ID_GEN_TABLE
+
+Projected values in ID_GEN_TABLE.
+
+[Source](../../src/sdk/TableRows.d.ts#L352)
+
+```typescript
+ID_GEN_TABLE: {
+```
+
+## src/sdk/TestWorld.ts
+
+### FleetFixture
+
+Stable identifiers in the synthetic fleet fixture.
+
+[Source](../../src/sdk/TestWorld.ts#L20)
+
+```typescript
+export interface FleetFixture {
+```
+
+### FleetFixture.fleet
+
+Fleet ID.
+
+[Source](../../src/sdk/TestWorld.ts#L22)
+
+```typescript
+fleet: string;
+```
+
+### FleetFixture.flagship
+
+Leading entity ID.
+
+[Source](../../src/sdk/TestWorld.ts#L24)
+
+```typescript
+flagship: string;
+```
+
+### FleetFixture.escort
+
+Escort entity ID beyond JavaScript's safe integer range.
+
+[Source](../../src/sdk/TestWorld.ts#L26)
+
+```typescript
+escort: string;
+```
+
+### FleetFixture.player
+
+Controlling player ID.
+
+[Source](../../src/sdk/TestWorld.ts#L28)
+
+```typescript
+player: string;
+```
+
+### FleetFixture.faction
+
+Faction number shared by the player and fleet entities.
+
+[Source](../../src/sdk/TestWorld.ts#L30)
+
+```typescript
+faction: number;
+```
+
+### TestWorld
+
+Disposable world and helper to compose the fleet scenario.
+
+[Source](../../src/sdk/TestWorld.ts#L34)
+
+```typescript
+export interface TestWorld {
+```
+
+### TestWorld.config
+
+Read-only connection configuration by default.
+
+[Source](../../src/sdk/TestWorld.ts#L36)
+
+```typescript
+config: HSQLManagerConfiguration;
+```
+
+### TestWorld.seedFleet
+
+Seed one fleet scenario with stable, caller-selectable identifiers.
+
+[Source](../../src/sdk/TestWorld.ts#L38)
+
+```typescript
+seedFleet(ids?: Partial<FleetFixture>): Promise<FleetFixture>;
+```
+
+### TestWorld.close
+
+Remove this directory after all callers have closed their managers.
+
+[Source](../../src/sdk/TestWorld.ts#L40)
+
+```typescript
+close(): Promise<void>;
+```
+
+### createTestWorld
+
+Make a new disposable world. Each call owns a separate directory and database.
+
+[Source](../../src/sdk/TestWorld.ts#L44)
+
+```typescript
+export async function createTestWorld(): Promise<TestWorld>
+```
+
+## src/sdk/cli.ts
+
+### runCLI
+
+Run a command and return its documented exit code, including 2 for detected drift.
+
+[Source](../../src/sdk/cli.ts#L29)
+
+```typescript
+export async function runCLI(args: readonly string[]): Promise<number>
+```
+
 ## src/tables/BaseController.ts
 
 ### ModelConstructor
@@ -21165,11 +22874,25 @@ public async findById(id: any, options: {skipCache?: boolean} = {}): Promise<TMo
 
 - **@returns** The matching model, or null when absent.
 
+### BaseController.findByIds
+
+Read a set of integer primary keys using bounded parameterized queries.
+Each input position gets a fresh model or null. Duplicates retain their positions.
+Reads bypass the cache and each chunk observes its own database snapshot.
+
+[Source](../../src/tables/BaseController.ts#L333)
+
+```typescript
+public async findByIds(ids: readonly (number | bigint | string)[]): Promise<Array<TModel | null>>
+```
+
+- **@param ids** Safe integer numbers, bigint values or decimal strings.
+
 ### BaseController.findMany
 
 Find multiple records
 
-[Source](../../src/tables/BaseController.ts#L352)
+[Source](../../src/tables/BaseController.ts#L390)
 
 ```typescript
 public async findMany(options: QueryOptions = {}): Promise<TModel[]>
@@ -21179,7 +22902,7 @@ public async findMany(options: QueryOptions = {}): Promise<TModel[]>
 
 Create a new record
 
-[Source](../../src/tables/BaseController.ts#L445)
+[Source](../../src/tables/BaseController.ts#L483)
 
 ```typescript
 public async create(data: Partial<Record<string, any>>, options: CreateOptions = {}): Promise<TModel>
@@ -21189,7 +22912,7 @@ public async create(data: Partial<Record<string, any>>, options: CreateOptions =
 
 Update an existing record
 
-[Source](../../src/tables/BaseController.ts#L558)
+[Source](../../src/tables/BaseController.ts#L596)
 
 ```typescript
 public async update(id: any, data: Partial<Record<string, any>>, options: UpdateOptions = {}): Promise<TModel>
@@ -21199,7 +22922,7 @@ public async update(id: any, data: Partial<Record<string, any>>, options: Update
 
 Delete a record
 
-[Source](../../src/tables/BaseController.ts#L660)
+[Source](../../src/tables/BaseController.ts#L698)
 
 ```typescript
 public async delete(id: any, options: DeleteOptions = {}): Promise<boolean>
@@ -33045,7 +34768,7 @@ public async deleteSequence(sequenceId: string): Promise<boolean>
 
 Generate a single ID atomically
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L236)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L239)
 
 ```typescript
 public async generateId(sequenceId: string): Promise<AtomicIdResult>
@@ -33055,7 +34778,7 @@ public async generateId(sequenceId: string): Promise<AtomicIdResult>
 
 Generate multiple IDs in a batch
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L354)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L369)
 
 ```typescript
 public async generateBatchIds(
@@ -33068,7 +34791,7 @@ public async generateBatchIds(
 
 Reset a sequence to a specific value
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L515)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L530)
 
 ```typescript
 public async resetSequence(sequenceId: string, newValue: number): Promise<IdGenTableModel>
@@ -33078,7 +34801,7 @@ public async resetSequence(sequenceId: string, newValue: number): Promise<IdGenT
 
 Increment sequence by a specific amount
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L536)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L551)
 
 ```typescript
 public async incrementSequence(sequenceId: string, incrementBy: number = 1): Promise<IdGenTableModel>
@@ -33088,7 +34811,7 @@ public async incrementSequence(sequenceId: string, incrementBy: number = 1): Pro
 
 Get the next ID value without consuming it
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L576)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L591)
 
 ```typescript
 public async peekNextId(sequenceId: string): Promise<number>
@@ -33098,7 +34821,7 @@ public async peekNextId(sequenceId: string): Promise<number>
 
 Check if a sequence exists
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L595)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L610)
 
 ```typescript
 public async sequenceExists(sequenceId: string): Promise<boolean>
@@ -33108,7 +34831,7 @@ public async sequenceExists(sequenceId: string): Promise<boolean>
 
 Get the next mine ID
 
-[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L609)
+[Source](../../src/tables/id-gen-table/IdGenTableController.ts#L624)
 
 ```typescript
 public async getNextMineId(): Promise<number>

@@ -230,12 +230,27 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
     // ATOMIC ID GENERATION
     // =============================================================================
 
+    /** Last pending allocation per sequence in this controller. */
+    private readonly allocations = new Map<string, Promise<void>>();
+
     /**
      * Generate a single ID atomically
      */
     public async generateId(sequenceId: string): Promise<AtomicIdResult> {
         this.ensureInitialized();
+        const previous = this.allocations.get(sequenceId) ?? Promise.resolve();
+        const result = previous.then(() => this.allocateId(sequenceId));
+        const tail = result.then(() => {}, () => {});
+        this.allocations.set(sequenceId, tail);
+        try {
+            return await result;
+        } finally {
+            if (this.allocations.get(sequenceId) === tail) this.allocations.delete(sequenceId);
+        }
+    }
 
+    /** Allocate under the per-controller queue while keeping the database's atomic guard. */
+    private async allocateId(sequenceId: string): Promise<AtomicIdResult> {
         // Try atomic SQL first (with RETURNING clause)
         try {
             const sql = `

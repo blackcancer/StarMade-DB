@@ -820,16 +820,14 @@ export class DatabaseReporter implements BaseModule {
         try {
             // Gather data
             const schema = await this.schemaAnalyzer.analyzeSchema();
-            let relationships: CrossTableAnalysis | undefined;
-            let performance: PerformanceReport | undefined;
-
-            if (reportConfig.includeRelationships && this.relationshipAnalyzer) {
-                relationships = await this.relationshipAnalyzer.performCrossTableAnalysis();
-            }
-
-            if (reportConfig.includePerformance && this.performanceMonitor) {
-                performance = await this.performanceMonitor.generateReport();
-            }
+            const [relationships, performance] = await Promise.all([
+                reportConfig.includeRelationships && this.relationshipAnalyzer
+                    ? this.relationshipAnalyzer.performCrossTableAnalysis(schema.tables.map(table => table.name))
+                    : undefined,
+                reportConfig.includePerformance && this.performanceMonitor
+                    ? this.performanceMonitor.generateReport()
+                    : undefined
+            ]);
 
             // Create technical report
             const technicalReport: TechnicalReport = {

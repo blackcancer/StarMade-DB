@@ -46,6 +46,109 @@ Chaque exécution utilise une copie temporaire de `tests/sandbox` et des bases H
 mémoire. Le pilote est `/srv/StarMade/lib/hsqldb.jar`. Les tests de démarrage JVM isolés
 s'exécutent avant le démarrage du pont natif dans le processus principal de tests.
 
+## Intégration du SDK StarMade-Decoder 2.3.0 — 11 décembre 2026
+
+`npm run validate` réussit avec **4 476 tests** et les seuils bloquants
+de 100 % des lignes et branches dans chacun des **72 fichiers
+exécutables**, sans élément ignoré. La suite tourne sur une copie de
+travail avec Node.js 20.20.2, OpenJDK 24.0.2, le pilote HSQLDB local
+et l'archive StarMade-Decoder `v2.3.0`.
+
+| Mesure | Couvert / total |
+| --- | ---: |
+| Lignes | 61 900 / 61 900 |
+| Branches | 10 395 / 10 395 |
+| Fonctions | 2 404 / 2 404 |
+| Déclarations JSDoc publiques, protégées et privées | 5 208 / 5 208 |
+
+La recette vérifie les diagnostics de cellules corrompues, la préservation
+des BIGINT, deux écritures concurrentes pour la même révision, le conflit
+sur un changement de remplissage binaire et l'invalidation des caches.
+Elle couvre aussi l'inspection d'entités et de blueprints, la lecture
+ciblée d'un segment SMD3, les extensions Tag locales et les aperçus
+d'éditions d'inventaire, de Tag et de catalogue. Les contrats TypeScript
+du SDK compilent. Les compteurs par fichier sont générés dans
+`coverage/coverage-summary.json`.
+
+Le workflow `StarMade-DB validation` exécute la suite et les seuils
+bloquants sur les push de `main`, les tags `v*` et les pull requests
+vers `main`. Il compile le Decoder au commit du tag `v2.3.0` et
+vérifie l'empreinte du pilote HSQLDB 2.3.4 récupéré depuis Maven Central.
+Le contrôle de distribution vérifie l'alignement du tag, du manifeste
+et du verrou npm, puis contrôle les fichiers Git et npm.
+
+L'audit npm du 11 décembre 2026 relève encore des avis élevés dans la
+chaîne de compilation JNI (`tar` 7 et les paquets qui en dépendent).
+Les versions corrigées de `tar` nécessitent Node.js 22. La v2.1.0
+conserve la compatibilité avec Node.js 20 et les avis résiduels restent
+ouverts.
+
+## Compatibilité avec StarMade-Decoder 2.3.0 — 11 décembre 2026
+
+L'arbre StarMade-DB incluant les outils SDK a été qualifié avec l'archive
+StarMade-Decoder `v2.3.0` (`1b9b8f0`) et `fast-xml-parser` 5.12.1.
+Les codecs de base de données du décodeur sont identiques à ceux de 2.2.0.
+L'oracle Python passe pour les télécommandes Java et les prix zlib.
+
+`npm run validate` réussit avec **4 469 tests**, **5 140 déclarations
+JSDoc** et **100 % des lignes et branches dans chacun des 68 fichiers
+exécutables** (61 524 lignes et 10 284 branches).
+Le contrat TypeScript des projections du SDK compile également. La
+qualification utilise Node.js 20.20.2, OpenJDK 24.0.2 et le pilote HSQLDB
+local sur une copie de la fixture.
+
+## Parcours développeur du SDK — 11 décembre 2026
+
+La qualification avec Node.js 20.20.2, OpenJDK 24.0.2, le pilote du monde
+et StarMade-Decoder 2.2.0 réussit avec **4 469 tests**. Les **68 fichiers
+exécutables** atteignent chacun 100 % des lignes et branches
+(61 524/61 524 lignes et 10 284/10 284 branches).
+Le contrôle JSDoc vérifie les **5 140 déclarations**, membres privés et
+protégés et types générés compris. Les contrats TypeScript des projections
+compilent avec les erreurs attendues pour les filtres et colonnes invalides.
+
+La recette couvre la CLI, la création et la fermeture du monde synthétique,
+les relations de flotte, les identifiants BIGINT, le diagnostic et le diff
+d'une édition binaire aperçue sur une copie. Le paquet inclut l'exécutable,
+les déclarations et le [guide SDK](SDK.md). La fixture est générée sur
+demande et ne contient aucune donnée du jeu.
+
+## Optimisations JDBC — 11 décembre 2026
+
+`npm run validate` réussit avec **4 459 tests**. Les compteurs exacts
+confirment les seuils bloquants dans chacun des **61 fichiers source**.
+
+| Mesure | Couvert / total |
+| --- | ---: |
+| Lignes | 60 842 / 60 842 |
+| Branches | 10 064 / 10 064 |
+| Fonctions | 2 348 / 2 348 |
+| Déclarations JSDoc publiques, protégées et privées | 5 031 / 5 031 |
+
+La suite tourne contre le paquet StarMade-Decoder 2.2.0 isolé, Node.js
+20.20.2, OpenJDK 24.0.2 et le pilote HSQLDB local. Les nouvelles recettes
+vérifient les types JDBC, l'ordre et les doublons, la fin anticipée du
+curseur, les retours du pool et le rollback d'un lot partiellement échoué.
+Le test de 100 allocations concurrentes prend 520 ms, sous le seuil de
+cinq secondes. Le paquet contient l'auxiliaire JDBC original et aucune
+source ni aucun binaire du jeu. Le [rapport de performance](PERFORMANCE.md)
+donne les timings et la commande de reproduction.
+
+## Compatibilité avec StarMade-Decoder 2.2.0 — 11 décembre 2026
+
+StarMade-DB 2.0.2 (base `d338385`) a été validé avec StarMade-Decoder
+`v2.2.0` (`e678f2e`). Les codecs de base de données du décodeur sont
+identiques à ceux du tag `v2.0.2`. L'oracle binaire indépendant du décodeur
+passe également.
+
+`npm run validate` a été exécuté sous Node.js 20.20.2 avec OpenJDK 24.0.2
+et `/srv/StarMade/lib/hsqldb.jar`, sur une copie de la fixture HSQLDB.
+Les **4 436 tests** passent. Les seuils bloquants sont satisfaits pour chacun
+des 60 fichiers source : 60 554/60 554 lignes et 9 883/9 883 branches, sans
+exclusion ajoutée. Le contrôle JSDoc valide 5 008/5 008 déclarations,
+membres privés et protégés compris. Les rapports c8 sont produits dans
+`coverage/` du répertoire d'exécution.
+
 ## Résultat vérifié le 23 septembre 2026 après correction
 
 `npm run validate` réussit : **4 436 tests**, aucun échec ni test ignoré.
@@ -91,9 +194,10 @@ fichiers de déclarations se résolvent correctement. Le rapport HTML est géné
 ## Limites documentées
 
 La dépendance `starmade-decoder` reste liée au dépôt voisin ; une installation indépendante
-nécessite sa fourniture. Le pilote HSQLDB doit correspondre à la base. Le streaming utilise
-un résultat matérialisé. Les scores d'analyse sont des estimations, les recommandations
-de cache sont consultatives et l'export HTTP de métriques n'est pas pris en charge.
+nécessite sa fourniture. Le pilote HSQLDB doit correspondre à la base. Le flux JDBC
+conserve une connexion réservée jusqu’à la fin de l’itération. Les scores
+d'analyse sont des estimations, les recommandations de cache sont consultatives
+et l'export HTTP de métriques n'est pas pris en charge.
 Ces limites sont détaillées dans le [README](../README.md) et le [guide API](API.md).
 
 ## Nettoyage et compatibilité — résultat du 20 septembre 2026

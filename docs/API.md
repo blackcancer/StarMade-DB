@@ -8,7 +8,8 @@ This guide describes the current source API. Package version is declared in
 Follow [installation requirements](../README.md#requirements-and-installation). Set
 `JAVA_HOME` to a JDK when compiling the native bridge and `HSQLDB_JAR` to the game driver,
 for example `/srv/StarMade/lib/hsqldb.jar`. This checkout also requires its sibling
-`StarMade-Decoder` project. Use an isolated database copy for development and tests.
+`StarMade-Decoder` project at `v2.3.0`, installed and built. Use an isolated
+database copy for development and tests.
 
 ## Reference and exports
 
@@ -19,6 +20,10 @@ protected and private members. Both are generated from JSDoc by `npm run docs:bu
 Import runtime classes from `starmade-db`. Supported subpaths are `starmade-db/core`,
 `starmade-db/hsql-manager`, `starmade-db/modules`, `starmade-db/interfaces` and
 `starmade-db/errors`. `interfaces` provides TypeScript type exports.
+
+The SDK can read binary cells with structured diagnostics, apply edits against
+an observed revision, and inspect an entity alongside a caller-selected
+resource using StarMade-Decoder 2.3.0. See the [SDK guide](SDK.md).
 
 ## Manager and modules
 
@@ -37,7 +42,7 @@ See the complete [setup example](../README.md#read-data).
 - `QueryExecutor.executeQuery(sql, options)` executes SQL without parameters.
 - `executeParameterizedQuery(sql, parameters, options)` binds positional `?` placeholders.
 - `executeNamedQuery(sql, parameters, options)` binds `:name` placeholders.
-- `executeStreamingQuery(...)` yields batches from a materialized result.
+- `executeStreamingQuery(...)` reads pages on demand from a leased JDBC cursor.
 - `ParameterizedQuery.executeBatch(...)` reports success/failure per row; it does not make the batch atomic.
 
 Result rows are arrays, accompanied by column metadata. BIGINT values may be strings.
@@ -187,3 +192,35 @@ new columns to existing worlds: schema migration belongs to the game/operator.
 
 The [schema validation notes](SCHEMA_VALIDATION.md#compatibilite-open-20260923)
 record the audit, corrections and independent format evidence.
+
+## Bulk operations and streaming
+
+Controllers with a single integer primary key support
+`findByIds([id1, id2, id1])`. It returns one model or `null` per input,
+preserves duplicates and order, and accepts exact decimal strings or
+`bigint` values for BIGINT keys. It reads through bound parameters without
+using the model cache. Inputs exceeding the parameter budget are split
+into queries that may observe different snapshots.
+
+`QueryExecutor.executeStreamingQuery(sql, batchSize, options)` keeps one
+connection leased until iteration ends. Consume it using `for await`
+or call `return()` when stopping manually. Each page contains at most
+the requested size, with a native page limit of 1,000 rows. The total
+`maxResultSize` applies to the whole stream. The optional helper moves
+bounded pages from JDBC to Node in one call. Without the helper, the
+cursor still advances on demand using standard driver getters. Custom
+connections without a cursor use the materialized compatibility path.
+
+Use `tx.executeWriteBatch({ sql, parameterSets })` inside
+`TransactionManager.executeTransaction()` for up to 1,000 parameter sets
+on one prepared DML statement. The return value is an `Int32Array` of JDBC
+update counts. `-2` means the driver succeeded without reporting a count.
+Let failures propagate out of the callback so the transaction manager
+rolls back partial writes. The existing `executeBatch()` retains its
+per-statement result and error contract.
+
+A JDK with source-file launch support (Java 11+) can compile the optional
+row reader during `npm run build`. The output is compatible with Java 8+
+and contains independent JDBC code. The build falls back to the standard
+driver when a compiler is unavailable. The helper is installed before
+JVM startup and enforces a 16 MiB per-frame limit.

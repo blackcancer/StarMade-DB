@@ -2,12 +2,11 @@
 
 TypeScript / ESM library for reading and managing StarMade’s HSQLDB data through JDBC. It provides connection pools, parameterized queries, transactions, schema analysis, caching, metrics, and table models/controllers.
 
-Version **2.0.2** corrects database compatibility with StarMade-Open
-`e5a3b49d8`, together with the updated sibling StarMade-Decoder checkout.
+Version **2.1.0** adds the developer SDK, revision-checked binary edits,
+entity inspection and JDBC performance improvements.
 Database codecs default to the current game contract; select `legacy-sdk`
 explicitly for data using the previous SDK interpretation. See the
 [qualification and migration notes](docs/SCHEMA_VALIDATION.md#corrections-open-20260923).
-Use StarMade-Decoder **2.0.2** alongside this release.
 
 ## Requirements and installation
 
@@ -15,7 +14,7 @@ Use StarMade-Decoder **2.0.2** alongside this release.
 - Java with a matching JDK when the native `java` dependency must be compiled. Set `JAVA_HOME` to that JDK; a JRE alone does not provide JNI headers.
 - A C/C++ compiler and Python for native dependency compilation.
 - StarMade’s `hsqldb.jar`, matching the database version.
-- The sibling `../StarMade-Decoder` checkout: this repository currently uses a local `file:` dependency on it.
+- The sibling `../StarMade-Decoder` checkout at tag `v2.3.0`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
 
 From the repository:
 
@@ -26,6 +25,13 @@ npm ci
 ```
 
 `HSQLDB_JAR` selects the driver explicitly. The library also searches its `lib/` and `src/lib/` locations. The driver is not downloaded or bundled automatically. The npm package name and import prefix are `starmade-db`.
+
+## Developer workflow
+
+Start with `starmade-db doctor`, then use `withDatabase()` for a scoped,
+read-only session. The [SDK guide](docs/SDK.md) demonstrates typed queries,
+fleet navigation, entity inspection, disposable fixtures and revision-checked
+binary edits.
 
 ## Read data
 
@@ -93,7 +99,7 @@ The transaction wrapper commits on success and rolls back on failure. Before rel
 
 ## Query limits and cache
 
-`QueryExecutor.executeQuery(sql, {timeoutMs, maxResultSize})` forwards the deadline and row limit to JDBC. A timeout requests statement cancellation and waits for the JDBC operation to settle before reusing the session; cancellation latency therefore depends on the driver. `timeoutMs: 0` disables the deadline. Streaming currently batches a materialized result; it is not a database cursor.
+`QueryExecutor.executeQuery(sql, {timeoutMs, maxResultSize})` forwards the deadline and row limit to JDBC. A timeout requests statement cancellation and waits for the JDBC operation to settle before reusing the session; cancellation latency therefore depends on the driver. `timeoutMs: 0` disables the deadline. Streaming reads pages on demand from a JDBC cursor. See the [bulk operations guide](docs/API.md#bulk-operations-and-streaming) and the [before/after measurements](docs/PERFORMANCE.md).
 
 Query cache keys preserve SQL literal case and whitespace and include the result limit. Mutations executed through the query executor invalidate its cache. SQL validation runs independently of metrics collection and a validator failure rejects execution. Changes made by other processes or directly through another module require explicit `queries.clearCache()`; use `enableCaching: false` when fresh external data is required.
 

@@ -47,7 +47,7 @@
  * ```
  */
 
-import { HSQLDBError, ModuleError, ErrorFactory } from '../../errors.js';
+import { ConfigurationError, HSQLDBError, ModuleError, ErrorFactory } from '../../errors.js';
 import { createModuleLogger, type ModuleLogger } from '../logging/Logger.js';
 import { createEventData } from '../../events.js';
 import type { TransactionManager, TransactionOptions, IsolationLevel, TransactionEvent } from './TransactionManager.js';
@@ -301,6 +301,35 @@ export class TransactionContext {
         // CRITICAL FIX: Return rows directly from the result
         // The JDBCConnection already provides rows in array format
         return result.rows || [];
+    }
+
+    /**
+     * Execute a write batch as one prepared statement on the transaction connection.
+     * Retain JDBC update counts, including SUCCESS_NO_INFO (-2).
+     * Let a failure escape the transaction callback to roll back partial writes.
+     * @param batch Parameterized INSERT, UPDATE, DELETE or MERGE and its parameter sets.
+     */
+    public async executeWriteBatch(batch: BatchParameters): Promise<Int32Array> {
+        this.ensureValid();
+        if (!/^\s*(INSERT|UPDATE|DELETE|MERGE)\b/i.test(batch.sql) ||
+            batch.parameterSets.length < 1 || batch.parameterSets.length > 1000) {
+            throw new ConfigurationError('A write batch requires a DML statement and 1–1000 parameter sets');
+        }
+        const arity = batch.parameterSets[0].length;
+        if (batch.parameterSets.some(parameters => parameters.length !== arity)) {
+            throw new ConfigurationError('All write batch parameter sets must have the same size');
+        }
+        if (!this.connection.executeWriteBatch) {
+            throw new ConfigurationError('The transaction connection does not support native write batches');
+        }
+        const start = Date.now();
+        const counts = await this.connection.executeWriteBatch(batch.sql, batch.parameterSets);
+        if (counts.length !== batch.parameterSets.length || counts.some((count: number) => count < -2 || count === -1)) {
+            throw new HSQLDBError('JDBC reported an incomplete write batch', 'SQL_EXECUTION_FAILED');
+        }
+        this.queryCount += counts.length;
+        this.totalQueryTime += Date.now() - start;
+        return counts;
     }
 
     /**

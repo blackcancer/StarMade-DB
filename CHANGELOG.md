@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+## [2.1.0] – 2026-12-11
+
+### Added
+
+- Add scoped SDK sessions, typed projections and keyset pagination, grouped fleet relations, disposable worlds, edit previews, and schema and binary inspection commands.
+- Report structured Decoder 2.3.0 diagnostics and add atomic, revision-checked binary cell edits.
+- Inspect entities and caller-selected documents, blueprint manifests and references, and individual SMD3 slots.
+- Preview Tag and player inventory file edits with byte revisions, and validate catalogue fields and blueprint block mappings.
+- Verify tagged versions, sources, package contents, JSDoc and coverage in GitHub Actions.
+
+### Changed
+
+- Add grouped controller lookups and demand-driven JDBC cursors with optional JVM row blocks.
+- Add native transaction write batches with JDBC update counts.
+- Notify queued borrowers on connection release and use the native JDBC health check.
+- Group column count queries and reuse the table list during report generation.
+- Document the [before/after performance results](docs/PERFORMANCE.md).
+
 ## [2.0.2] – 2026-09-23
 
 ### Fixed

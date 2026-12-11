@@ -191,3 +191,65 @@ describe('JDBC physical pool cleanup regressions',()=> {
         expect(closed).to.deep.equal(['bad','reserved','good']);expect(factory.isInitialized).to.equal(false);expect(factory.pools.size).to.equal(0);expect(bad.pool).to.deep.equal([]);expect(good.pool).to.deep.equal([]);
     });
 });
+
+describe('Native cursor and batch lifecycle boundaries', () => {
+    it('checks cursor and write batch connection state and validates budgets', async () => {
+        const {connection} = await fixture();
+        for (const [batchSize, options] of [
+            [1, {timeoutMs: Infinity}], [1, {timeoutMs: -1}],
+            [1, {maxRows: 1.5}], [1, {maxRows: -1}], [0, {}], [1.5, {}]
+        ] as const) {
+            expect((await rejected(connection.stream('SELECT 1', batchSize, options).next())).message).to.include('Invalid cursor limits');
+        }
+        connection.conn = undefined;
+        await rejected(connection.stream('SELECT 1', 1).next());
+        await rejected(connection.executeWriteBatch('UPDATE T SET X=?', [[1]]));
+        connection.isActive = false;
+        await rejected(connection.stream('SELECT 1', 1).next());
+        await rejected(connection.executeWriteBatch('UPDATE T SET X=?', [[1]]));
+    });
+
+    it('closes a cursor with fallback metadata and on driver failures', async () => {
+        const {connection, wrapped} = await fixture();
+        const close = sinon.spy();
+        wrapped.createStatement = async () => ({
+            setQueryTimeout() {}, setMaxRows() {}, close,
+            executeQuery: async () => ({
+                resultSet: {closeSync: close},
+                getMetaData: () => ({ getAllColumnMeta: () => [{name: 'A', label: '', type: undefined}] }),
+                next: sinon.stub().onFirstCall().returns(true).returns(false),
+                fetchResult: () => ({A: 7})
+            })
+        });
+        const pages = [];
+        for await (const page of connection.stream('SELECT 7', 1)) pages.push(page);
+        expect(pages[0].rows).to.deep.equal([[7]]);
+        expect(pages[0].columns).to.deep.equal([{name: 'A', type: 'VARCHAR', nullable: true}]);
+        expect(close.callCount).to.equal(2);
+        wrapped.createStatement = async () => { throw Error('driver preparation failed'); };
+        await rejected(connection.stream('SELECT 1', 1, {timeoutMs: 0}).next());
+        const error = new QueryTimeoutError('SELECT 1', 5);
+        wrapped.createStatement = async () => { throw error; };
+        expect(await rejected(connection.stream('SELECT 1', 1).next())).to.equal(error);
+    });
+
+    it('closes the native batch after a binding error and covers the native health probe', async () => {
+        const {connection, raw, wrapped} = await fixture();
+        raw.isValidPromise = sinon.stub().resolves(false);
+        expect(await connection.ping()).to.equal(false);
+        expect(raw.isValidPromise.calledWith(1)).to.equal(true);
+        const close = sinon.spy();
+        wrapped.prepareStatement = async () => ({ps: {setQueryTimeoutSync() {}, closePromise: close}});
+        expect((await rejected(connection.executeWriteBatch('UPDATE T SET X=?', [[Infinity]]))).message).to.include('Non-finite');
+        expect(close.callCount).to.equal(1);
+    });
+});
+
+describe('Probe fallback', () => {
+    it('checks a healthy connection without a native validation method', async () => {
+        const {connection} = await fixture();
+        connection.execute = sinon.stub().resolves({columns: [], rows: [[1]], executionTime: 0});
+        expect(await connection.ping()).to.equal(true);
+        expect(connection.execute.calledOnce).to.equal(true);
+    });
+});

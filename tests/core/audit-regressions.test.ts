@@ -157,3 +157,72 @@ describe('Audit regressions', () => {
         expect(() => new FleetsModel().decodeRemotes()).not.to.throw();
     });
 });
+
+/** A streaming result must stop at consumer demand and return its lease on early exit. */
+describe('Demand-driven SQL stream', () => {
+    it('reads only the requested batch and releases on return', async () => {
+        const q: any = executor(async () => { throw Error('materialized path'); });
+        let reads = 0;
+        let closed = false;
+        q.connectionManager.getConnection = async () => ({
+            async *stream() {
+                try {
+                    for (let id = 1; id <= 3; id++) {
+                        reads++;
+                        yield result(id);
+                    }
+                } finally { closed = true; }
+            }
+        });
+        let releases = 0;
+        q.connectionManager.releaseConnection = async () => { releases++; };
+        try {
+            const stream = q.executeStreamingQuery('SELECT 1', 1);
+            expect((await stream.next()).value.rows).to.deep.equal([[1]]);
+            expect(reads).to.equal(1);
+            expect(releases).to.equal(0);
+            await stream.return();
+            expect(closed).to.equal(true);
+            expect(releases).to.equal(1);
+        } finally { await q.destroy(); }
+    });
+});
+
+describe('SQL cursor error handling', () => {
+    it('rejects non-read or invalid SQL and respects the concurrent limit', async () => {
+        const q: any = executor(async () => result(1));
+        try {
+            for (const sql of [null, 'DELETE FROM T']) await expectRejection(q.executeStreamingQuery(sql).next(), /Streaming requires/);
+            q.queryValidator = { validateQuery: async () => ({ isValid: false, errors: [{ message: 'denied' }] }) };
+            await expectRejection(q.executeStreamingQuery('SELECT 1').next(), /denied/);
+            q.queryValidator = undefined;
+            q.config.maxConcurrentQueries = 0;
+            await expectRejection(q.executeStreamingQuery('SELECT 1').next(), /concurrent/i);
+        } finally { await q.destroy(); }
+    });
+
+    it('wraps driver errors and releases an acquired stream lease', async () => {
+        const q: any = executor(async () => result(1));
+        const error = new QueryTimeoutError('SELECT 1', 5);
+        let releases = 0;
+        q.connectionManager.releaseConnection = async () => { releases++; };
+        try {
+            q.connectionManager.getConnection = async () => { throw Error('acquire failed'); };
+            await expectRejection(q.executeStreamingQuery('SELECT 1').next(), /acquire failed/);
+            expect(releases).to.equal(0);
+            q.connectionManager.getConnection = async () => ({
+                async *stream() { throw error; }
+            });
+            try { await q.executeStreamingQuery('SELECT 1').next(); throw Error('expected failure'); }
+            catch (caught) { expect(caught).to.equal(error); }
+            expect(releases).to.equal(1);
+        } finally { await q.destroy(); }
+    });
+});
+
+/** Assert an expected rejection without swallowing a successful execution. */
+async function expectRejection(promise: Promise<unknown>, message: RegExp): Promise<void> {
+    try { await promise; }
+    catch (error) { expect(String(error)).to.match(message); return; }
+    throw Error('Expected request to reject');
+}

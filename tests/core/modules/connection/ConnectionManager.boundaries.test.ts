@@ -167,7 +167,7 @@ describe('Connection manager timeout and teardown boundaries',()=> {
     });
     it('handles a system-clock jump past the wait deadline',async()=> {
         const clock=sinon.useFakeTimers({now:100000});const value=pool();const trigger=sinon.stub(value,'triggerAutoReconnection').resolves();
-        const result=rejected(value.waitForAvailableJDBCConnection());clock.setSystemTime(101000);await clock.tickAsync(50);await result;expect(trigger.calledOnce).to.equal(true);
+        const result=rejected(value.waitForAvailableJDBCConnection());clock.setSystemTime(101000);value.wakeLeaseWaiters();await clock.tickAsync(0);await result;expect(trigger.calledOnce).to.equal(true);
     });
     it('rejects acquisition if a connected listener begins teardown',async()=> {
         const value=pool();let destruction:Promise<void>|undefined;value.on('connected',()=>{destruction=value.destroy();});
@@ -226,8 +226,61 @@ describe('Connection manager degraded maintenance callbacks',()=> {
         it(`reports zero capacity when configuration is removed while waiting (clock jump ${jump})`,async()=> {
             const clock=sinon.useFakeTimers({now:100000});const value=pool();
             const result=rejected(value.waitForAvailableJDBCConnection());value.config=undefined;
-            if(jump){clock.setSystemTime(101000);await clock.tickAsync(50);}else await clock.tickAsync(100);
+            if(jump){clock.setSystemTime(101000);value.wakeLeaseWaiters();await clock.tickAsync(0);}else await clock.tickAsync(100);
             expect((await result).message).to.be.a('string');
         });
     }
+});
+
+describe('FIFO connection waiters', () => {
+    afterEach(async () => { for (const value of pools.splice(0)) await value.destroy(); sinon.restore(); });
+    it('serves saturated requests in order directly on release', async () => {
+        const clock = sinon.useFakeTimers();
+        const value = pool({ maxPoolSize: 1 });
+        await value.getConnection();
+        const borrowed = value.connectionPool.values().next().value.jdbcConnection;
+        const first = value.getConnection();
+        const second = value.getConnection();
+        await value.releaseConnection(borrowed);
+        expect(await first).to.equal(borrowed);
+        await value.releaseConnection(borrowed);
+        expect(await second).to.equal(borrowed);
+        await value.releaseConnection(borrowed);
+        expect(clock.countTimers()).to.equal(0);
+    });
+
+    it('replaces an invalid released session for an already queued request', async () => {
+        const value = pool({ maxPoolSize: 1 });
+        const leased = await value.getConnection();
+        const waiting = value.getConnection();
+        leased.isActive = false;
+        await value.releaseConnection(leased);
+        const replacement = await waiting;
+        expect(replacement).not.to.equal(leased);
+        await value.releaseConnection(replacement);
+    });
+
+    it('rejects pending requests immediately during shutdown', async () => {
+        const value = pool({ maxPoolSize: 1 });
+        await value.getConnection();
+        const waiting = rejected(value.getConnection());
+        await value.destroy();
+        expect((await waiting).message).to.include('destroyed');
+    });
+});
+
+describe('Asynchronous replacement failures', () => {
+    afterEach(async () => { for (const value of pools.splice(0)) await value.destroy(); sinon.restore(); });
+    it('honors the original wait deadline when the replacement cannot be opened', async () => {
+        const clock = sinon.useFakeTimers();
+        const value = pool({ maxPoolSize: 1 });
+        const connection = await value.getConnection();
+        const waiting = rejected(value.getConnection());
+        value.jdbcFactory.createConnectionFromManager = async () => { throw Error('driver down'); };
+        connection.isActive = false;
+        await value.releaseConnection(connection);
+        await clock.tickAsync(100);
+        expect((await waiting).message).to.match(/exhausted/i);
+        expect(value.pendingCreations).to.equal(0);
+    });
 });

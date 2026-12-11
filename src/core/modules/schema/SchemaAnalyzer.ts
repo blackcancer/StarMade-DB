@@ -969,18 +969,15 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
                     isIndexed: false     // Will be set later from indexes
                 };
 
-                // Add statistics if enabled
-                if (config.enableStatistics) {
-                    columnInfo.statistics = await this.getColumnStatistics(
-                        connection, 
-                        tableName, 
-                        columnInfo.name, 
-                        columnInfo.dataType,
-                        config
-                    );
-                }
-
                 columns.push(columnInfo);
+            }
+
+            if (config.enableStatistics) {
+                const counts = await this.getTableColumnCounts(connection, tableName, columns);
+                for (const [index, column] of columns.entries()) {
+                    column.statistics = await this.getColumnStatistics(
+                        connection, tableName, column.name, column.dataType, config, counts?.[index]);
+                }
             }
 
             return columns;
@@ -991,6 +988,28 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
                 error: error instanceof Error ? error.message : String(error)
             });
             throw error;
+        }
+    }
+
+    /** Compute basic counts together for a native JDBC table, retaining per-column fallback. */
+    private async getTableColumnCounts(
+        connection: JDBCConnection, tableName: string, columns: readonly ColumnInfo[]
+    ): Promise<number[][] | undefined> {
+        if (!connection.stream || columns.length < 2) return undefined;
+        const fields = columns.flatMap(column => {
+            const name = this.quoteIdentifier(column.name);
+            return [`COUNT(${name})`, `COUNT(DISTINCT ${name})`];
+        });
+        // Use distinct aliases so JDBC projections preserve each aggregate position.
+        const projection = ['COUNT(*)', ...fields].map((sql, index) => `${sql} AS C${index}`).join(', ');
+        try {
+            const result = await connection.execute(`SELECT ${projection} FROM ${this.quoteIdentifier(tableName)}`);
+            const row = result.rows[0];
+            if (row?.length !== fields.length + 1) return undefined;
+            return columns.map((_, index) => [row[0], row[index * 2 + 1], row[index * 2 + 2]]);
+        } catch {
+            // Some installations cannot aggregate all types in one statement.
+            return undefined;
         }
     }
 
@@ -1011,7 +1030,8 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
         tableName: string,
         columnName: string,
         dataType: string,
-        config: SchemaAnalysisConfig
+        config: SchemaAnalysisConfig,
+        counts?: readonly number[]
     ): Promise<ColumnStatistics> {
         try {
             // Basic count statistics
@@ -1023,8 +1043,7 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
                 FROM ${this.quoteIdentifier(tableName)}
             `;
 
-            const countResult = await connection.execute(countSql);
-            const countRow = countResult.rows[0];
+            const countRow = counts ?? (await connection.execute(countSql)).rows[0];
             
             const totalRows = parseInt(countRow[0] as string);
             const nonNullCount = parseInt(countRow[1] as string);

@@ -425,46 +425,8 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         });
 
         try {
-            // Validate query if QueryValidator is available
-            if (this.queryValidator) {
-                try {
-                    const validationResult = await this.queryValidator.validateQuery(sql);
-                    
-                    if (!validationResult.isValid) {
-                        const errors = validationResult.errors.map(e => e.message).join('; ');
-                        throw new ValidationError(
-                            'query_validation',
-                            sql.substring(0, 100),
-                            errors,
-                            `Query validation failed: ${errors}`,
-                            { validationResult }
-                        );
-                    }
-                    
-                    // Log security issues as warnings
-                    if (validationResult.securityIssues.length > 0) {
-                        this.logger?.warn('Query security issues detected', {
-                            sql: sql.substring(0, 100),
-                            securityIssues: validationResult.securityIssues
-                        });
-                    }
-                    
-                    // Log performance hints
-                    if (validationResult.performanceHints.length > 0) {
-                        this.logger?.debug('Query performance hints', {
-                            sql: sql.substring(0, 100),
-                            performanceHints: validationResult.performanceHints
-                        });
-                    }
-                } catch (validationError) {
-                    this.logger?.warn('Query validation failed; execution rejected', {
-                        sql: sql.substring(0, 100),
-                        validationError: validationError instanceof Error ? validationError.message : String(validationError)
-                    });
-                    throw validationError;
-                }
-            }
-            
+            await this.validateQuery(sql);
+
             // Check concurrent query limit
             if (this.activeQueries.size >= executionConfig.maxConcurrentQueries) {
                 throw new ConcurrentQueryLimitError(
@@ -619,15 +581,99 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         if (!Number.isSafeInteger(batchSize) || batchSize <= 0) {
             throw new ConfigurationError('Streaming batch size must be a positive safe integer', ['batchSize']);
         }
-        // executeQuery owns the lease. Borrowing here would deadlock a one-connection pool.
-        const result = await this.executeQuery(sql, { ...config, enableCaching: false });
-        const rows = result.rows;
-        for (let i = 0; i < rows.length; i += batchSize) {
-            yield {
-                ...result,
-                rows: rows.slice(i, i + batchSize),
-                metadata: { ...result.metadata, fromCache: false }
+        if (typeof sql !== 'string' || !/^\s*(SELECT|WITH|SHOW|VALUES|TABLE|EXPLAIN)\b/i.test(sql)) {
+            throw new ConfigurationError('Streaming requires a result-producing SQL statement');
+        }
+        await this.validateQuery(sql);
+        const executionConfig = { ...this.config, ...config };
+        if (this.activeQueries.size >= executionConfig.maxConcurrentQueries) {
+            throw new ConcurrentQueryLimitError(executionConfig.maxConcurrentQueries, this.activeQueries.size);
+        }
+        const executionId = randomUUID();
+        const queryHash = this.generateQueryHash(JSON.stringify([sql, executionConfig.maxResultSize]));
+        const start = Date.now();
+        this.activeQueries.add(executionId);
+        let connection: JDBCConnection | undefined;
+        let rowCount = 0;
+        try {
+            connection = await this.getConnection(executionConfig.connectionMode);
+            const options = {
+                timeoutMs: executionConfig.timeoutMs ?? executionConfig.defaultTimeoutMs,
+                maxRows: executionConfig.maxResultSize
             };
+            const batches = connection.stream
+                ? connection.stream(sql, batchSize, options)
+                : this.sliceResult(await connection.execute(sql, [], options), batchSize, options.maxRows);
+            for await (const batch of batches) {
+                rowCount += batch.rows.length;
+                yield {
+                    ...batch,
+                    metadata: { executionTime: Date.now() - start, fromCache: false, queryHash, affectedRows: batch.rows.length }
+                };
+            }
+            const elapsed = Date.now() - start;
+            this.updateQueryStats(sql, queryHash, elapsed, false);
+            this.emit(QueryEvent.QUERY_COMPLETED, {
+                sql: sql.substring(0, 200), queryHash, executionTime: elapsed, fromCache: false, rowCount, success: true
+            });
+        } catch (error) {
+            this.updateQueryStats(sql, queryHash, Date.now() - start, false, true);
+            if (error instanceof HSQLDBError) throw error;
+            throw createErrorFromJDBC(sql, error);
+        } finally {
+            this.activeQueries.delete(executionId);
+            if (connection) await this.releaseConnection(connection);
+        }
+    }
+
+    /** Adapt a third-party connection that only exposes materialized results. */
+    private *sliceResult(result: JDBCQueryResult, batchSize: number, maxRows: number): Generator<JDBCQueryResult> {
+        const rows = result.rows.slice(0, maxRows);
+        for (let i = 0; i < rows.length; i += batchSize) {
+            yield { ...result, rows: rows.slice(i, i + batchSize) };
+        }
+    }
+
+    /** Apply identical SQL validation to streaming and materialized queries. */
+    private async validateQuery(sql: string): Promise<void> {
+        // Validate query if QueryValidator is available
+        if (this.queryValidator) {
+            try {
+                const validationResult = await this.queryValidator.validateQuery(sql);
+
+                if (!validationResult.isValid) {
+                    const errors = validationResult.errors.map(e => e.message).join('; ');
+                    throw new ValidationError(
+                        'query_validation',
+                        sql.substring(0, 100),
+                        errors,
+                        `Query validation failed: ${errors}`,
+                        { validationResult }
+                    );
+                }
+
+                // Log security issues as warnings
+                if (validationResult.securityIssues.length > 0) {
+                    this.logger?.warn('Query security issues detected', {
+                        sql: sql.substring(0, 100),
+                        securityIssues: validationResult.securityIssues
+                    });
+                }
+
+                // Log performance hints
+                if (validationResult.performanceHints.length > 0) {
+                    this.logger?.debug('Query performance hints', {
+                        sql: sql.substring(0, 100),
+                        performanceHints: validationResult.performanceHints
+                    });
+                }
+            } catch (validationError) {
+                this.logger?.warn('Query validation failed; execution rejected', {
+                    sql: sql.substring(0, 100),
+                    validationError: validationError instanceof Error ? validationError.message : String(validationError)
+                });
+                throw validationError;
+            }
         }
     }
 

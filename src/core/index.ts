@@ -51,3 +51,6 @@ export * from './modules/index.js';
 
 // Table-specific modules
 export * from '../tables/index.js';
+
+// Developer workflow helpers
+export * from "../sdk/index.js";

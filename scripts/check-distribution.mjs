@@ -1,0 +1,43 @@
+/** Verify release metadata and keep game material out of Git and npm. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const readJSON = path => JSON.parse(readFileSync(path, 'utf8'));
+const manifest = readJSON('package.json');
+const lock = readJSON('package-lock.json');
+assert.equal(lock.version, manifest.version, 'Root lockfile version');
+assert.equal(lock.packages[''].version, manifest.version, 'Root locked package version');
+if (process.env.GITHUB_REF_TYPE === 'tag') {
+    assert.equal(process.env.GITHUB_REF_NAME, `v${manifest.version}`, 'Release tag version');
+}
+
+const javaSources = new Set(['native/StarMadeJdbcRows.java', 'scripts/CompileJdbcRows.java']);
+const gamePaths = /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i;
+const gameFiles = /\.(?:jar|zip|tgz|gz|class|ent|smd[0-3]|sment|smbp[hlm]|smbmm|smskin)$/i;
+
+const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+const rejected = tracked.filter(path => gamePaths.test(path) || gameFiles.test(path) ||
+    (/\.java$/i.test(path) && !javaSources.has(path)));
+assert.deepEqual(rejected, [], 'Proprietary paths, game files and unexpected Java sources in Git');
+for (const path of javaSources) {
+    assert.ok(tracked.includes(path), `Expected repository-owned JDBC source ${path}`);
+    const source = readFileSync(path, 'utf8');
+    assert.doesNotMatch(source, /(?:\borg\.schema\.|\bcom\.bulletphysics\.|\b(?:CFR|JD-Core|FernFlower)\b)/i,
+        `Possible game source in ${path}`);
+}
+
+if (process.argv[2]) {
+    const [pack] = readJSON(process.argv[2]);
+    assert.equal(pack.version, manifest.version, 'npm package version');
+    const files = pack.files.map(entry => entry.path);
+    const rejected = files.filter(path => gamePaths.test(path) || /\.java$/i.test(path) ||
+        (gameFiles.test(path) && path !== 'dist/native/StarMadeJdbcRows.class'));
+    assert.deepEqual(rejected, [], 'Proprietary paths or unexpected sources and binaries in npm');
+    for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'dist/native/StarMadeJdbcRows.class',
+        'scripts/starmade-db.mjs', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
+        assert.ok(files.includes(path), `Missing npm package file ${path}`);
+    }
+    console.log(`Verified ${files.length} npm package files.`);
+}
+console.log(`Verified ${tracked.length} tracked files and version ${manifest.version}.`);

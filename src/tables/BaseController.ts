@@ -325,6 +325,44 @@ export abstract class BaseController<TModel extends BaseModel> {
     }
 
     /**
+     * Read a set of integer primary keys using bounded parameterized queries.
+     * Each input position gets a fresh model or null. Duplicates retain their positions.
+     * Reads bypass the cache and each chunk observes its own database snapshot.
+     * @param ids Safe integer numbers, bigint values or decimal strings.
+     */
+    public async findByIds(ids: readonly (number | bigint | string)[]): Promise<Array<TModel | null>> {
+        this.ensureInitialized();
+        const { primaryKey, tableName } = this.ModelClass.getSchema();
+        if (primaryKey.length !== 1) {
+            throw new ValidationError('primaryKey', primaryKey, 'Grouped lookup requires one primary key column');
+        }
+        const keys = ids.map(id => {
+            if ((typeof id === 'number' && Number.isSafeInteger(id)) ||
+                typeof id === 'bigint' || (typeof id === 'string' && /^-?\d+$/.test(id))) {
+                return BigInt(id).toString();
+            }
+            throw new ValidationError('id', id, 'Grouped lookup requires exact integer identifiers');
+        });
+        if (keys.length === 0) return [];
+
+        const distinct = [...new Set(keys)];
+        const limit = this.parameterizedQuery?.getConfiguration()?.maxParametersPerQuery || 100;
+        const column = primaryKey[0];
+        const rowsByKey = new Map<string, Record<string, unknown>>();
+        for (let offset = 0; offset < distinct.length; offset += limit) {
+            const parameters = distinct.slice(offset, offset + limit);
+            const placeholders = parameters.map(() => '?').join(', ');
+            const rows = await this.executeQuery(
+                `SELECT * FROM ${tableName} WHERE ${column} IN (${placeholders})`, parameters, true);
+            for (const row of rows) rowsByKey.set(String(row[column]), row);
+        }
+        return keys.map(key => {
+            const row = rowsByKey.get(key);
+            return row ? this.ModelClass.fromRow(row) : null;
+        });
+    }
+
+    /**
      * Validate ordering identifiers and pagination before building SQL or accessing caches.
      * @param options Query options whose column names must belong to this model schema.
      * @throws {ValidationError} If ordering or pagination is invalid.
@@ -806,9 +844,11 @@ export abstract class BaseController<TModel extends BaseModel> {
     /**
      * Execute a database query
      */
-    protected async executeQuery(sql: string, params: any[]): Promise<any[]> {
+    protected async executeQuery(sql: string, params: any[], batchRows = false): Promise<any[]> {
         if (this.parameterizedQuery) {
-            const result = await this.parameterizedQuery.execute(sql, params);
+            const result = batchRows
+                ? await this.parameterizedQuery.execute(sql, params, { batchRows: true })
+                : await this.parameterizedQuery.execute(sql, params);
 
             if (result && result.success && result.rows) {
                 // Convert to object format
