@@ -119,6 +119,23 @@ describe('Connection manager operational boundaries',()=> {
         await value.performRealHealthChecks();expect(trigger.secondCall.args[0]).to.equal('all-connections-unhealthy');
         value.config=undefined;await value.performRealHealthChecks();
     });
+    it('averages recorded ping times from healthy connections only', async () => {
+        const value = pool();
+        const clock = sinon.useFakeTimers({ now: 1000 });
+        for (const [id, elapsed] of [['first', 2], ['second', 6], ['unhealthy', 30]] as const) {
+            const connection = jdbc(id);
+            connection.ping = async () => {
+                clock.tick(elapsed);
+                return true;
+            };
+            const record = entry(connection);
+            value.connectionPool.set(id, record);
+            await value.checkRealConnectionHealth(record);
+        }
+        value.connectionPool.get('unhealthy').health.isHealthy = false;
+        value.connectionPool.set('unmeasured', entry(jdbc('unmeasured')));
+        expect(value.getStats().averageResponseTime).to.equal(4);
+    });
     it('reports public test failures for false, thrown Error and thrown values',async()=> {
         const value=pool();for(const [index,outcome]of [false,Error('broken'),'broken'].entries()){const connection=jdbc(String(index));connection.ping=async()=>{if(typeof outcome==='boolean')return outcome;throw outcome;};value.connectionPool.set(connection.id,entry(connection));}
         const report=await value.testAllConnections();expect(report.failedConnections).to.equal(3);expect(report.details[1].error).to.equal('broken');
