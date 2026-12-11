@@ -1,4 +1,4 @@
-# EXEMPLE_ADVANCED - Multi-Table SQL Queries & Cross-Database Operations
+# Advanced SQL Examples for Multiple Tables and Cross-Database Operations
 
 These examples demonstrate sophisticated multi-table queries for HSQLDB 2.3.4. **All queries utilize multiple tables and showcase advanced JOIN patterns, CTEs, window functions, and complex analytical operations.**
 
@@ -1036,4 +1036,4 @@ SELECT
 |---------|------------|--------------|-----------------------------------------------------------|
 | `1.0`   | 2025-01-09 | InitSysRev   | Initial creation of advanced multi-table example queries  |
 
-[INDEX](./INDEX.md) | [ADVANCED](./INDEX.md#advanced-queries)
+[INDEX](./INDEX.md) | [Advanced query examples](./INDEX.md#advanced-query-examples)

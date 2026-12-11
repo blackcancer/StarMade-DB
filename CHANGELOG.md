@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Translate the SDK, performance, schema validation, and quality guides into English.
+
 ## [2.1.0] – 2026-12-11
 
 ### Added

@@ -65,7 +65,7 @@ Entity classification values (numeric enumeration).
 
 ### UID patterns{#uid}
 
-| Pattern																	   | Exemple						 | Context                | Usage Notes                          |
+| Pattern																	   | Example						 | Context                | Usage Notes                          |
 |------------------------------------------------------------------------------|---------------------------------|----------------------------|--------------------------------------|
 | FLTSHP_[faction id]_[system x]_[system y]_[system z]_[ship creator number]   | `"FLTSHP_-10000000_-1_-1_-1_0"` | NPC spacecraft   |
 | BH_[positon x]_[position y]_[position z]_oo_[offset x]_[offset y]_[offset z] | `"BH_-104_-24_200_OO_0_0_0"`	   | NPC spacecraft   |

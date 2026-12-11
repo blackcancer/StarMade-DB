@@ -18749,7 +18749,7 @@ Get table count from database using HSQLDB-compatible query
 Fast method to get the number of tables in the database without full analysis.
 Uses the corrected HSQLDB-compatible query for table enumeration.
 
-CORRECTION FINALE: Filtrage précis des tables système HSQLDB tout en incluant SYSTEMS
+The count excludes HSQLDB system tables by default and includes the StarMade SYSTEMS table.
 
 [Source](../../src/core/modules/schema/SchemaAnalyzer.ts#L845)
 

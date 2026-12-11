@@ -137,7 +137,7 @@ Coverage thresholds are acceptance criteria, not a claim that a particular run p
 - [Schema validation](docs/SCHEMA_VALIDATION.md)
 - [Generated public API reference](docs/api/reference.md)
 - [Generated internal reference](docs/api/internal.md)
-- [Validation des corrections](docs/QUALITY.md)
+- [Verification of fixes](docs/QUALITY.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)

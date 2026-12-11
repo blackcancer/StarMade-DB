@@ -1,241 +1,246 @@
-# Validation des corrections
+# Verification of fixes
 
-Les incompatibilités relevées le 23 septembre 2026 ont reçu des corrections
-dans StarMade-DB et StarMade-Decoder. Le
-[rapport de compatibilité](SCHEMA_VALIDATION.md#corrections-open-20260923)
-détaille les contrats, les profils de lecture et les limites de qualification.
-Le constat initial non conforme et les validations du 12 et du 20 septembre
-restent des résultats historiques.
+StarMade-DB and StarMade-Decoder include fixes for the incompatibilities
+identified on September 23, 2026. The
+[compatibility report](SCHEMA_VALIDATION.md#corrections-open-20260923)
+details the contracts, read profiles, and limits of the verification.
+The initial noncompliant result and the September 12 and 20 verification
+results are retained as historical records.
 
-Les corrections reprennent les huit constats de l'audit initial et les régressions
-supplémentaires découvertes pendant l'extension des tests. Le schéma du jeu et les
-sources Java consultées uniquement en local servent de références (elles ne sont pas redistribuées) : voir [SCHEMA_VALIDATION.md](SCHEMA_VALIDATION.md).
+The fixes address the eight findings from the initial audit and the
+additional regressions uncovered while extending the tests. The
+[StarMade schema validation](SCHEMA_VALIDATION.md) uses the game schema and
+Java sources as references. The Java sources were consulted locally and
+remain private.
 
-## Constats de l'audit initial
+## Initial audit findings
 
-| Constat | Correction et preuve |
+| Finding | Fix and evidence |
 | --- | --- |
-| Connexion attribuée simultanément à deux emprunteurs | Réservation avant toute attente, capacité incluant les créations en cours ; tests de concurrence et de cycle de vie du pool. |
-| Pool global ignorant le monde demandé | Pools appartenant à chaque factory, séparés par URL/configuration ; tests JDBC sur bases distinctes et managers partageant une base. |
-| Options de transaction conservées dans le pool | Restauration des options d'origine, rollback natif correct, invalidation des contextes et discard des sessions non restaurables. |
-| Collision entre requêtes différentes dans le cache | Clés conservant exactement le SQL et les limites ; invalidation autour des mutations et rejet des résultats périmés en cours de calcul. |
-| Délais d'exécution non appliqués | Transmission des délais à JDBC, annulation suivie de l'attente de fin de l'opération avant réutilisation de session. |
-| Validation SQL désactivée avec les métriques | Validation indépendante et refus d'exécuter en cas d'échec du validateur. |
-| `require` utilisé dans des modèles ESM | Imports ESM et résolution différée des relations ; tests de décodage et de modèles. |
-| Export `starmade-db/interfaces` absent | Point d'entrée créé ; résolution des six exports du paquet et de leurs déclarations vérifiée. |
+| The pool assigned the same connection to two borrowers concurrently | The pool reserves connections before any wait and counts pending creations toward capacity. Pool concurrency and lifecycle tests cover these guarantees. |
+| The global pool ignored the requested world | Each factory owns pools keyed by URL and configuration. JDBC tests cover separate databases and managers sharing one database. |
+| The pool retained transaction options | Transactions restore the original options and use native rollback. The pool invalidates completed contexts and discards sessions it cannot restore. |
+| Different queries collided in the cache | Cache keys preserve the exact SQL and limits. Mutations invalidate the cache, and stale in-flight results are discarded. |
+| Execution timeouts were ignored | JDBC receives the timeouts. After cancellation, the session waits for the operation to finish before it can be reused. |
+| Disabling metrics also disabled SQL validation | Validation runs independently and prevents execution if the validator fails. |
+| ESM models used `require` | ESM imports and deferred relationship resolution are covered by decoding and model tests. |
+| The `starmade-db/interfaces` export was missing | The entry point was added. Resolution of all six package exports and their declarations was verified. |
 
-Les garanties supplémentaires des contrôleurs sont décrites dans
-[Contrôleurs et garanties JDBC](#controleurs-et-garanties-jdbc). Les tests couvrent notamment les
-alias HSQLDB, les identifiants BIGINT, les allocations concurrentes, les clés composites,
-les erreurs JDBC, les annulations et les méthodes privées.
+[Controller behavior and JDBC guarantees](#controleurs-et-garanties-jdbc)
+covers additional guarantees. Tests cover HSQLDB aliases, BIGINT IDs,
+concurrent allocations, composite keys, JDBC errors, cancellations, and
+private methods.
 
-## Méthode
+## Method
 
-`npm run validate` vérifie le typage, les descriptions JSDoc et la couverture de tous les
-fichiers TypeScript exécutables de `src`, avec des seuils bloquants de 100 % des lignes
-et branches **par fichier**. Seuls les fichiers de déclarations `.d.ts` sont exclus.
-Aucune annotation d'exclusion de couverture n'est utilisée pour atteindre les seuils.
+`npm run validate` checks types, JSDoc descriptions, and coverage of all
+executable TypeScript files in `src`. The command enforces 100% line and
+branch coverage **per file**. Only `.d.ts` declaration files are excluded.
+The coverage thresholds are met without coverage exclusion annotations.
 
-La vérification JSDoc parcourt les déclarations de modules et les membres de classes,
-interfaces et enums, y compris les membres protégés et privés. Elle vérifie la présence
-d'une description ; les guides et commentaires ont également été revus pour leur exactitude.
-Les références [publique](api/reference.md) et [interne](api/internal.md) sont générées
-à partir des mêmes déclarations.
+The JSDoc check walks module declarations and class, interface, and enum
+members, including protected and private members. It verifies that each
+has a description. The guides and comments were also reviewed for
+accuracy. The [public](api/reference.md) and [internal](api/internal.md)
+references are generated from the same declarations.
 
-Chaque exécution utilise une copie temporaire de `tests/sandbox` et des bases HSQLDB en
-mémoire. Le pilote est `/srv/StarMade/lib/hsqldb.jar`. Les tests de démarrage JVM isolés
-s'exécutent avant le démarrage du pont natif dans le processus principal de tests.
+Each run uses a temporary copy of `tests/sandbox` and in-memory HSQLDB
+databases. The driver is `/srv/StarMade/lib/hsqldb.jar`. The isolated JVM
+startup tests run before the native bridge starts in the main test process.
 
-## Intégration du SDK StarMade-Decoder 2.3.0 — 11 décembre 2026
+## StarMade-Decoder 2.3.0 SDK integration — December 11, 2026
 
-`npm run validate` réussit avec **4 476 tests** et les seuils bloquants
-de 100 % des lignes et branches dans chacun des **72 fichiers
-exécutables**, sans élément ignoré. La suite tourne sur une copie de
-travail avec Node.js 20.20.2, OpenJDK 24.0.2, le pilote HSQLDB local
-et l'archive StarMade-Decoder `v2.3.0`.
+`npm run validate` passes with **4,476 tests** and meets the enforced
+thresholds of 100% line and branch coverage in each of the **72 executable
+files**, with no skipped tests. The suite runs on a working copy with
+Node.js 20.20.2, OpenJDK 24.0.2, the local HSQLDB driver, and the
+StarMade-Decoder `v2.3.0` archive.
 
-| Mesure | Couvert / total |
+| Metric | Covered / total |
 | --- | ---: |
-| Lignes | 61 900 / 61 900 |
-| Branches | 10 395 / 10 395 |
-| Fonctions | 2 404 / 2 404 |
-| Déclarations JSDoc publiques, protégées et privées | 5 208 / 5 208 |
+| Lines | 61,900 / 61,900 |
+| Branches | 10,395 / 10,395 |
+| Functions | 2,404 / 2,404 |
+| Public, protected, and private JSDoc declarations | 5,208 / 5,208 |
 
-La recette vérifie les diagnostics de cellules corrompues, la préservation
-des BIGINT, deux écritures concurrentes pour la même révision, le conflit
-sur un changement de remplissage binaire et l'invalidation des caches.
-Elle couvre aussi l'inspection d'entités et de blueprints, la lecture
-ciblée d'un segment SMD3, les extensions Tag locales et les aperçus
-d'éditions d'inventaire, de Tag et de catalogue. Les contrats TypeScript
-du SDK compilent. Les compteurs par fichier sont générés dans
+Verification covers diagnostics for corrupt cells, BIGINT precision, two
+concurrent writes for the same revision, conflicts caused by a change in
+binary padding, and cache invalidation. It also covers entity and blueprint
+inspection, targeted reads of SMD3 segments, operation-specific tag
+extensions, and previews of inventory, tag, and catalogue edits. The SDK
+TypeScript contracts compile. The per-file counts are written to
 `coverage/coverage-summary.json`.
 
-Le workflow `StarMade-DB validation` exécute la suite et les seuils
-bloquants sur les push de `main`, les tags `v*` et les pull requests
-vers `main`. Il compile le Decoder au commit du tag `v2.3.0` et
-vérifie l'empreinte du pilote HSQLDB 2.3.4 récupéré depuis Maven Central.
-Le contrôle de distribution vérifie l'alignement du tag, du manifeste
-et du verrou npm, puis contrôle les fichiers Git et npm.
+The `StarMade-DB validation` workflow runs the suite and enforces the
+thresholds on pushes to `main`, tags matching `v*`, and pull requests
+targeting `main`. It builds StarMade-Decoder from the commit tagged
+`v2.3.0` and verifies the checksum of the HSQLDB 2.3.4 driver fetched from
+Maven Central. The distribution check verifies that the tag, manifest,
+and npm lockfile agree, then checks the Git and npm file inventories.
 
-L'audit npm du 11 décembre 2026 relève encore des avis élevés dans la
-chaîne de compilation JNI (`tar` 7 et les paquets qui en dépendent).
-Les versions corrigées de `tar` nécessitent Node.js 22. La v2.1.0
-conserve la compatibilité avec Node.js 20 et les avis résiduels restent
-ouverts.
+The npm audit on December 11, 2026 still reports high-severity advisories
+in the JNI build chain involving `tar` 7 and its dependents. The patched
+versions of `tar` require Node.js 22. Version 2.1.0 retains Node.js 20 support,
+and those advisories remain open.
 
-## Compatibilité avec StarMade-Decoder 2.3.0 — 11 décembre 2026
+## Compatibility with StarMade-Decoder 2.3.0 — December 11, 2026
 
-L'arbre StarMade-DB incluant les outils SDK a été qualifié avec l'archive
-StarMade-Decoder `v2.3.0` (`1b9b8f0`) et `fast-xml-parser` 5.12.1.
-Les codecs de base de données du décodeur sont identiques à ceux de 2.2.0.
-L'oracle Python passe pour les télécommandes Java et les prix zlib.
+StarMade-DB with its SDK tools was verified against the StarMade-Decoder
+`v2.3.0` archive (`1b9b8f0`) and `fast-xml-parser` 5.12.1. Its database
+codecs are identical to those in 2.2.0. The Python oracle passes for Java
+remote controls and zlib-compressed prices.
 
-`npm run validate` réussit avec **4 469 tests**, **5 140 déclarations
-JSDoc** et **100 % des lignes et branches dans chacun des 68 fichiers
-exécutables** (61 524 lignes et 10 284 branches).
-Le contrat TypeScript des projections du SDK compile également. La
-qualification utilise Node.js 20.20.2, OpenJDK 24.0.2 et le pilote HSQLDB
-local sur une copie de la fixture.
+`npm run validate` passes with **4,469 tests**, **5,140 JSDoc declarations**,
+and **100% line and branch coverage in each of the 68 executable files**
+(61,524 lines and 10,284 branches). The TypeScript contract for SDK
+projections also compiles. Verification uses Node.js 20.20.2, OpenJDK
+24.0.2, and the local HSQLDB driver on a copy of the fixture.
 
-## Parcours développeur du SDK — 11 décembre 2026
+## SDK developer workflows — December 11, 2026
 
-La qualification avec Node.js 20.20.2, OpenJDK 24.0.2, le pilote du monde
-et StarMade-Decoder 2.2.0 réussit avec **4 469 tests**. Les **68 fichiers
-exécutables** atteignent chacun 100 % des lignes et branches
-(61 524/61 524 lignes et 10 284/10 284 branches).
-Le contrôle JSDoc vérifie les **5 140 déclarations**, membres privés et
-protégés et types générés compris. Les contrats TypeScript des projections
-compilent avec les erreurs attendues pour les filtres et colonnes invalides.
+Verification with Node.js 20.20.2, OpenJDK 24.0.2, the world's HSQLDB
+driver, and StarMade-Decoder 2.2.0 passes with **4,469 tests**. Each of the
+**68 executable files** reaches 100% line and branch coverage
+(61,524 of 61,524 lines and 10,284 of 10,284 branches). The JSDoc check
+verifies all **5,140 declarations**, including private and protected
+members and generated types. The TypeScript projection contracts compile
+with the expected errors for invalid filters and columns.
 
-La recette couvre la CLI, la création et la fermeture du monde synthétique,
-les relations de flotte, les identifiants BIGINT, le diagnostic et le diff
-d'une édition binaire aperçue sur une copie. Le paquet inclut l'exécutable,
-les déclarations et le [guide SDK](SDK.md). La fixture est générée sur
-demande et ne contient aucune donnée du jeu.
+Verification covers the CLI, creating and closing the synthetic world,
+fleet relationships, BIGINT IDs, and diagnostics and diffs for a binary
+edit previewed on a copy. The package includes the executable, declarations,
+and [SDK guide](SDK.md). The fixture is generated on demand from synthetic data.
 
-## Optimisations JDBC — 11 décembre 2026
+## JDBC optimizations — December 11, 2026
 
-`npm run validate` réussit avec **4 459 tests**. Les compteurs exacts
-confirment les seuils bloquants dans chacun des **61 fichiers source**.
+`npm run validate` passes with **4,459 tests**. The exact counts confirm
+that each of the **61 source files** meets the enforced thresholds.
 
-| Mesure | Couvert / total |
+| Metric | Covered / total |
 | --- | ---: |
-| Lignes | 60 842 / 60 842 |
-| Branches | 10 064 / 10 064 |
-| Fonctions | 2 348 / 2 348 |
-| Déclarations JSDoc publiques, protégées et privées | 5 031 / 5 031 |
+| Lines | 60,842 / 60,842 |
+| Branches | 10,064 / 10,064 |
+| Functions | 2,348 / 2,348 |
+| Public, protected, and private JSDoc declarations | 5,031 / 5,031 |
 
-La suite tourne contre le paquet StarMade-Decoder 2.2.0 isolé, Node.js
-20.20.2, OpenJDK 24.0.2 et le pilote HSQLDB local. Les nouvelles recettes
-vérifient les types JDBC, l'ordre et les doublons, la fin anticipée du
-curseur, les retours du pool et le rollback d'un lot partiellement échoué.
-Le test de 100 allocations concurrentes prend 520 ms, sous le seuil de
-cinq secondes. Le paquet contient l'auxiliaire JDBC original et aucune
-source ni aucun binaire du jeu. Le [rapport de performance](PERFORMANCE.md)
-donne les timings et la commande de reproduction.
+The suite runs against an isolated StarMade-Decoder 2.2.0 package, with
+Node.js 20.20.2, OpenJDK 24.0.2, and the local HSQLDB driver. The new
+verification scenarios cover JDBC types, ordering and duplicates, early
+cursor termination, returning connections to the pool, and rolling back
+a partially failed batch. The test for 100 concurrent allocations takes
+520 ms, below the five-second threshold. The package includes the
+project's own JDBC helper and contains no game source code or binaries.
+The [performance report](PERFORMANCE.md) provides the timings and
+reproduction command.
 
-## Compatibilité avec StarMade-Decoder 2.2.0 — 11 décembre 2026
+## Compatibility with StarMade-Decoder 2.2.0 — December 11, 2026
 
-StarMade-DB 2.0.2 (base `d338385`) a été validé avec StarMade-Decoder
-`v2.2.0` (`e678f2e`). Les codecs de base de données du décodeur sont
-identiques à ceux du tag `v2.0.2`. L'oracle binaire indépendant du décodeur
-passe également.
+StarMade-DB 2.0.2 (baseline `d338385`) was verified with StarMade-Decoder
+`v2.2.0` (`e678f2e`). Its database codecs are identical to those at tag
+`v2.0.2`. The Decoder's independent binary oracle also passes.
 
-`npm run validate` a été exécuté sous Node.js 20.20.2 avec OpenJDK 24.0.2
-et `/srv/StarMade/lib/hsqldb.jar`, sur une copie de la fixture HSQLDB.
-Les **4 436 tests** passent. Les seuils bloquants sont satisfaits pour chacun
-des 60 fichiers source : 60 554/60 554 lignes et 9 883/9 883 branches, sans
-exclusion ajoutée. Le contrôle JSDoc valide 5 008/5 008 déclarations,
-membres privés et protégés compris. Les rapports c8 sont produits dans
-`coverage/` du répertoire d'exécution.
+`npm run validate` ran with Node.js 20.20.2, OpenJDK 24.0.2, and
+`/srv/StarMade/lib/hsqldb.jar` on a copy of the HSQLDB fixture. All
+**4,436 tests** pass. Each of the 60 source files meets the enforced
+thresholds, with 60,554 of 60,554 lines and 9,883 of 9,883 branches
+covered and no new exclusions. The JSDoc check verifies all 5,008
+declarations, including private and protected members. c8 writes its
+reports to `coverage/` in the run directory.
 
-## Résultat vérifié le 23 septembre 2026 après correction
+## Verified results after the fixes — September 23, 2026
 
-`npm run validate` réussit : **4 436 tests**, aucun échec ni test ignoré.
-Les 60 fichiers source respectent individuellement les seuils bloquants :
+All **4,436 tests** pass in `npm run validate`, with none skipped.
+Each of the 60 source files meets the enforced thresholds.
 
-| Mesure | Résultat |
+| Metric | Result |
 | --- | --- |
-| Lignes | 60 554 / 60 554 — 100 % |
-| Branches | 9 881 / 9 881 — 100 % |
-| Fonctions | 2 331 / 2 331 — 100 % |
-| Déclarations JSDoc publiques, protégées et privées | 5 008 / 5 008 — 100 % |
+| Lines | 60,554 / 60,554 — 100% |
+| Branches | 9,881 / 9,881 — 100% |
+| Functions | 2,331 / 2,331 — 100% |
+| Public, protected, and private JSDoc declarations | 5,008 / 5,008 — 100% |
 
-Les références API sont régénérées. La recette JDBC des nouvelles colonnes,
-les contrats binaires indépendants et les 13 exemples SQL passent.
-Le décodeur voisin passe 1 547 tests, sans test ignoré, et son contrôle exact
-de couverture par fichier (28 422 lignes et 8 870 branches, toutes couvertes).
-Ses contrôles JSDoc, du paquet installé, des frontières de sources et
-d'interopérabilité Python réussissent. La lecture JDK des prix corrigés et
-le contrôle TypeScript du consommateur StarMade-3D réussissent également.
+The API references were regenerated. The JDBC verification for the new
+columns, the independent binary contracts, and the 13 SQL examples all
+pass. The sibling Decoder repository passes 1,547 tests with none
+skipped and passes its exact per-file coverage check, covering all
+28,422 lines and 8,870 branches. Its JSDoc, installed package, source
+boundary, and Python interoperability checks pass. The JDK reads the
+corrected price data successfully, and the StarMade-3D consumer passes
+its TypeScript check.
 
-Le contenu npm DB a été contrôlé : 285 fichiers, aucune source Java ni aucun
-binaire Java du jeu. Ces corrections sont livrées dans les versions 2.0.2 des deux dépôts.
-Les rapports c8 sont dans `coverage/` de chaque dépôt ; les journaux de cette
-recette sont dans `/tmp/starmade-db-compat-20260923/`.
+The npm package inventory was checked. It contains 285 files and no
+game Java source or binaries. Both repositories shipped the fixes in
+version 2.0.2. The c8 reports are in `coverage/` in each repository, and
+the verification logs are in `/tmp/starmade-db-compat-20260923/`.
 
-## Résultat vérifié le 12 septembre 2026
+## Verified results — September 12, 2026
 
-`npm run validate` s'est terminé avec succès : **4 413 tests réussis**, aucun échec ni
-test ignoré. Les mesures c8 atteignent 100 % dans chacun des 60 fichiers source :
+All **4,413 tests** pass in `npm run validate`, with none skipped.
+The c8 measurements reach 100% in each of the 60 source files.
 
-| Mesure | Résultat |
+| Metric | Result |
 | --- | --- |
-| Lignes | 60 461 / 60 461 — 100 % |
-| Branches | 9 835 / 9 835 — 100 % |
-| Fonctions | 2 322 / 2 322 — 100 % |
-| Déclarations JSDoc publiques, protégées et privées | 4 997 / 4 997 — 100 % |
+| Lines | 60,461 / 60,461 — 100% |
+| Branches | 9,835 / 9,835 — 100% |
+| Functions | 2,322 / 2,322 — 100% |
+| Public, protected, and private JSDoc declarations | 4,997 / 4,997 — 100% |
 
-La compilation de production (`npm run build:prod`) et le dernier contrôle JSDoc
-réussissent. L'audit npm complet signale **0 vulnérabilité**. Les six exports du paquet et leurs
-fichiers de déclarations se résolvent correctement. Le rapport HTML est généré dans
-`coverage/index.html` et les compteurs détaillés dans `coverage/coverage-summary.json`.
+The production build (`npm run build:prod`) and final JSDoc check pass.
+The full npm audit reports **0 vulnerabilities**. All six package
+exports and their declaration files resolve correctly. The HTML report
+is written to `coverage/index.html` and the detailed counts to
+`coverage/coverage-summary.json`.
 
-## Limites documentées
+## Documented limitations
 
-La dépendance `starmade-decoder` reste liée au dépôt voisin ; une installation indépendante
-nécessite sa fourniture. Le pilote HSQLDB doit correspondre à la base. Le flux JDBC
-conserve une connexion réservée jusqu’à la fin de l’itération. Les scores
-d'analyse sont des estimations, les recommandations de cache sont consultatives
-et l'export HTTP de métriques n'est pas pris en charge.
-Ces limites sont détaillées dans le [README](../README.md) et le [guide API](API.md).
+The `starmade-decoder` dependency is linked to the sibling repository.
+A standalone installation requires providing that dependency. The
+HSQLDB driver must match the database. JDBC streaming holds a connection
+until iteration ends. Analysis scores are estimates, cache
+recommendations are advisory, and exporting metrics over HTTP is
+unsupported. See the [README](../README.md) and [API guide](API.md).
 
-## Nettoyage et compatibilité — résultat du 20 septembre 2026
+## Cleanup and compatibility results — September 20, 2026
 
-La validation sur le dépôt nettoyé et le décodeur local 1.6.0 réussit : **4 427 tests**,
-aucun échec ni test ignoré. Les 60 fichiers source atteignent chacun les seuils bloquants
-inchangés de 100 % des lignes et branches.
+Verification of the cleaned-up repository with the local Decoder 1.6.0
+passes with **4,427 tests** and no skipped tests. Each of the 60 source
+files meets the existing enforced thresholds of 100% line and branch
+coverage.
 
-| Mesure | Résultat |
+| Metric | Result |
 | --- | --- |
-| Lignes | 60 500 / 60 500 — 100 % |
-| Branches | 9 849 / 9 849 — 100 % |
-| Fonctions | 2 324 / 2 324 — 100 % |
-| Déclarations JSDoc publiques, protégées et privées | 4 999 / 4 999 — 100 % |
+| Lines | 60,500 / 60,500 — 100% |
+| Branches | 9,849 / 9,849 — 100% |
+| Functions | 2,324 / 2,324 — 100% |
+| Public, protected, and private JSDoc declarations | 4,999 / 4,999 — 100% |
 
-Les guides de démarrage et d'API sont réunis dans [API.md](API.md), les garanties des
-contrôleurs sont regroupées ci-dessous. Les anciens prototypes JDBC, configurations
-Mocha/ts-node et le projet TypeScript vide sont retirés. Le lanceur de tests, les deux
-configurations de compilation utiles, l'explorateur et les références générées restent
-actifs. Les caches IDE, intermédiaires de compilation, rapports et données SQL
-expérimentales quittent le suivi Git ; leurs copies locales sont conservées.
+The getting-started and API guides were combined in [API.md](API.md),
+and the controller guarantees are grouped below. The cleanup removed
+obsolete JDBC prototypes, Mocha and ts-node configurations, and the
+empty TypeScript project. The test runner, both active build
+configurations, the explorer, and the generated references remain in
+use. IDE caches, intermediate build files, reports, and experimental
+SQL data were removed from Git tracking and kept locally.
 
-Les trois échecs binaires initiaux ont été reproduits avant nettoyage, puis corrigés
-après extension explicite du périmètre. Les [preuves de formats](SCHEMA_VALIDATION.md#compatibilité-du-décodeur--20-septembre-2026)
-justifient les nouvelles assertions : sérialisation Java des télécommandes, erreurs
-strictes sur les données tronquées, lecture des ressources 16/19 octets et refus de
-conversion avec perte. La fixture HSQLDB et les données SQL restent inchangées.
+The three original binary failures were reproduced before cleanup and
+fixed after an explicit scope extension. The
+[binary-format evidence](SCHEMA_VALIDATION.md#decoder-compatibility--september-20-2026)
+supports the new assertions for Java remote-control serialization, strict
+errors on truncated data, reads of 16- and 19-byte resource cells, and
+rejection of lossy conversion. The HSQLDB fixture and SQL data were
+preserved as-is.
 
-Les recettes exécutées sur une copie jetable comprennent les exemples de lecture et
-transaction README/API, l'exploration de PLAYERS, et un aller-retour INSERT/SELECT JDBC
-vérifiant exactement les cellules de ressources à 16 octets et les télécommandes Java.
-Un ObjectInputStream du JDK a aussi relu la sortie du modèle. Les références publiques
-et privées ont été régénérées et les liens Markdown locaux contrôlés. Aucun fichier
-source du jeu n'est ajouté ni requis pour exécuter les tests.
+Verification on a disposable copy covered the README and API read and
+transaction examples, exploration of `PLAYERS`, and a JDBC
+`INSERT`/`SELECT` round trip checking the exact bytes for 16-byte resource
+cells and Java remote controls. A JDK `ObjectInputStream` also read the
+model's output. The public and internal references were regenerated and
+local Markdown links checked. The tests run without game source files
+and the repository includes none.
 
 <a id="controleurs-et-garanties-jdbc"></a>
 
-## Contrôleurs et garanties JDBC
+## Controller behavior and JDBC guarantees
 
 This supplement describes controller behavior verified against the documented
 [StarMade schema](SCHEMA_VALIDATION.md), the game Java sources consulted privately (not redistributed),
