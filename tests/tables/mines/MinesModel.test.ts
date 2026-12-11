@@ -31,7 +31,7 @@ import {
     MineArmingState,
     MineStatus,
     KnownMineFactions,
-    MineComposition,
+    type MineComposition,
     BaseModel,
     DataType,
     type ModelValidationResult
