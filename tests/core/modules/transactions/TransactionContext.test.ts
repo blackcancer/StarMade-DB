@@ -11,6 +11,7 @@
 
 import { describe, it, before, after, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
+import sinon from 'sinon';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { 
@@ -1465,40 +1466,40 @@ describe('TransactionContext Comprehensive Tests', function() {
             }
         });
 
-        it('should handle rapid query execution with proper pacing', async function() {
+        it('accumulates query counts and durations across rapid JDBC writes', async function() {
             const context = await transactionManager.beginTransaction();
-            
             try {
                 await createTestTable(context);
-                
-                const queryCount = 3; // RÉDUCTION DRASTIQUE: 3 au lieu de 5
+                const before = context.getState();
+                const connection = context.getConnection();
+                const execute = connection.execute.bind(connection);
+                const durations = [2, 0, 5];
                 const baseId = 700000 + Math.floor(Math.random() * 1000);
-                const startTime = Date.now();
-                
-                // CORRECTION: Exécution séquentielle avec pauses plus longues pour la stabilité
-                for (let i = 0; i < queryCount; i++) {
-                    await context.execute('INSERT INTO TEST_CONTEXT (id, value) VALUES (?, ?)', [baseId + i, `rapid_${i}`]);
-                    
-                    // AJOUT: Pause obligatoire entre CHAQUE requête pour éviter la surcharge
-                    await sleep(50); // AUGMENTATION: 50ms entre chaque requête
+                // Drive the clock at the JDBC boundary while executing the real writes.
+                const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+                const stub = sinon.stub(connection, 'execute');
+                try {
+                    for (const [index, duration] of durations.entries()) {
+                        stub.onCall(index).callsFake(async (...args) => {
+                            const result = await execute(...args);
+                            clock.tick(duration);
+                            return result;
+                        });
+                        const result = await context.execute(
+                            'INSERT INTO TEST_CONTEXT (id, value) VALUES (?, ?)', [baseId + index, `rapid_${index}`]
+                        );
+                        expect(result.affectedRows).to.equal(1);
+                        expect(result.executionTime).to.equal(duration);
+                    }
+                } finally {
+                    stub.restore();
+                    clock.restore();
                 }
-                
-                const duration = Date.now() - startTime;
-                const queriesPerSecond = (queryCount / duration) * 1000;
-                
-                console.log(`Executed ${queryCount} queries in ${duration}ms`);
-                console.log(`Rate: ${queriesPerSecond.toFixed(2)} queries/second`);
-                
-                // Vérifier le suivi des requêtes
                 const state = context.getState();
-                expect(state.queryCount).to.equal(queryCount + 1); // +1 for CREATE TABLE
-                expect(state.totalQueryTime).to.be.greaterThan(0);
-                
-                await context.rollback('Performance test cleanup');
-                
-            } catch (error) {
-                await context.rollback('Performance test failed');
-                throw error;
+                expect(state.queryCount).to.equal(before.queryCount + durations.length);
+                expect(state.totalQueryTime).to.equal(before.totalQueryTime + 7);
+            } finally {
+                await context.rollback('Rapid query test cleanup');
             }
         });
 
