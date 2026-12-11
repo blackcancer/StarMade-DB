@@ -1,0 +1,63 @@
+name: Publish StarMade-DB to GitHub Packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starmade-db-github-package-v2.1.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'blackcancer/StarMade-DB' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+      - name: Download and verify the npm release archive
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/blackcancer/StarMade-DB/releases/download/v2.1.0/starmade-db-2.1.0.tgz \
+            --output starmade-db-2.1.0.tgz
+          printf '%s\n' 'c39bd89e35321df69bddf020c496e66cbde599029bf392a4d3d2904b5ec8f119  starmade-db-2.1.0.tgz' \
+            | sha256sum --check
+          tar -xzf starmade-db-2.1.0.tgz
+      - name: Set the registry package name and verify the packed files
+        run: |
+          cd package
+          npm pkg set name=@blackcancer/starmade-db publishConfig.registry=https://npm.pkg.github.com
+          npm pack --ignore-scripts --json --pack-destination .. > ../pack.json
+          cd ..
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+
+          const [pack] = JSON.parse(readFileSync('pack.json', 'utf8'));
+          assert.equal(pack.name, '@blackcancer/starmade-db');
+          assert.equal(pack.version, '2.1.0');
+          const files = pack.files.map(entry => entry.path);
+          const prohibited = files.filter(path =>
+            /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i.test(path) ||
+            (/\.(?:java|jar|zip|tgz|class|node|dll|so|dylib|ent|smd[0-3]|sment)$/i.test(path) &&
+             path !== 'dist/native/StarMadeJdbcRows.class' && !path.startsWith('node_modules/java/src-java/')));
+          assert.deepEqual(prohibited, [], 'Unexpected sources or binaries in registry package');
+          for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'scripts/starmade-db.mjs',
+            'node_modules/starmade-decoder/package.json', 'node_modules/java/package.json']) {
+            assert.ok(files.includes(path), `Missing ${path}`);
+          }
+          JS
+      - name: Publish and verify the linked registry package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm publish ./blackcancer-starmade-db-2.1.0.tgz --ignore-scripts --registry https://npm.pkg.github.com
+          npm view @blackcancer/starmade-db@2.1.0 name version repository.url --registry https://npm.pkg.github.com
