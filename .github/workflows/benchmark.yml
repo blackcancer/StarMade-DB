@@ -39,9 +39,10 @@ jobs:
       - name: Fetch and verify the public HSQLDB driver
         run: |
           driver="$RUNNER_TEMP/hsqldb-2.3.4.jar"
-          curl --fail --silent --show-error --retry 3 \
-            https://repo.maven.apache.org/maven2/org/hsqldb/hsqldb/2.3.4/hsqldb-2.3.4.jar \
-            --output "$driver"
+          path="org/hsqldb/hsqldb/2.3.4/hsqldb-2.3.4.jar"
+          if ! curl --fail --silent --retry 3 --max-time 45 "https://repo.maven.apache.org/maven2/$path" --output "$driver"; then
+            curl --fail --silent --show-error --retry 3 --max-time 45 "https://repo1.maven.org/maven2/$path" --output "$driver"
+          fi
           printf '05d9db29e690dc84d4d359690a55eddd7cbbcc245334bccc9cc0d380e969f837  %s\n' "$driver" | sha256sum --check
           printf 'HSQLDB_JAR=%s\n' "$driver" >> "$GITHUB_ENV"
           printf 'LD_LIBRARY_PATH=%s/lib/server:%s/lib\n' "$JAVA_HOME" "$JAVA_HOME" >> "$GITHUB_ENV"
