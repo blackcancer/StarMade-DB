@@ -102,7 +102,10 @@ const decoder=JSON.parse(readFileSync(path+'node_modules/starmade-decoder/packag
 assert.equal(decoder.version,manifest.decoderBuild.version);
 const tar=JSON.parse(readFileSync(path+'node_modules/tar/package.json'));
 assert.equal(tar.version,manifest.overrides.tar);
-assert.equal(manifest.engines.node,'>=22.12.0');
+const gyp=JSON.parse(readFileSync(path+'node_modules/node-gyp/package.json'));
+assert.equal(gyp.version,manifest.overrides['node-gyp']);
+assert.equal(gyp.engines.node,manifest.engines.node);
+assert.equal(manifest.engines.node,'^22.22.2 || ^24.15.0 || >=26.0.0');
 assert.equal(manifest.decoderBuild.revision,process.argv[2]);
 const world=await createTestWorld();
 try {

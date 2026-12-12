@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.0] – 2026-12-12
 
-**Requires Node.js 22.12.0 or newer.** Reinstall native dependencies
+**Requires Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+.** Reinstall native dependencies
 when upgrading Node. See the [migration guide](docs/API.md#reviewing-compatibility-against-v210).
 
 ### Added
@@ -51,7 +51,7 @@ when upgrading Node. See the [migration guide](docs/API.md#reviewing-compatibili
 
 ### Changed
 
-- Bundle Decoder 2.5.0 and run CI on Node 22.12.0 and 24 with strict engine checks.
+- Bundle Decoder 2.5.0 and run CI on Node 22.22.2 and 24 with strict engine checks.
 
 - Validate versioned JDBC blocks and preserve positional duplicate aliases in exact mode.
 - Bound query tracking, refresh cache recency on hits and count binary view bytes.
@@ -73,7 +73,7 @@ when upgrading Node. See the [migration guide](docs/API.md#reviewing-compatibili
 
 ### Security
 
-- Pin tar 8.1.7 in the node-gyp dependency chain and verify the installed archive in both application layouts. See the [audit results](docs/QUALITY.md#dependency-check-12-december-2026).
+- Use node-gyp 13.2.0 with tar 8.1.7 for streamed Node header downloads and verify the installed archive in both application layouts. See the [audit results](docs/QUALITY.md#dependency-check-12-december-2026).
 
 ## [2.1.0] – 2026-12-11
 

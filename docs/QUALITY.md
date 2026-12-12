@@ -16,7 +16,8 @@ remain private.
 ## Version 2.2.0
 
 The final release candidate passed 4,567 tests on each runtime. The
-release uses the same source, tests and locked dependency versions.
+release uses the same SDK source and tests. The build toolchain changed
+after the candidate to support downloads on fresh machines.
 All 94 executable TypeScript files reached 100% line and branch coverage
 individually. JSDoc covered all 5,644 declarations including private members.
 The Linux x64 checks used OpenJDK 24.0.2 and Decoder 2.5.0.
@@ -271,7 +272,15 @@ checks the existing prohibited file patterns independently.
 
 ### Dependency check (12 December 2026)
 
-Version 2.2.0-rc.1 requires Node.js 22.12.0 or newer. The project keeps
+The stable 2.2.0 lockfile pairs node-gyp 13.2.0 with tar 8.1.7.
+The older node-gyp called tar with a stream API that tar 8 no longer
+accepts. This failed on GitHub Actions when the headers were downloaded,
+although local header files had worked. Fresh cache checks on Node
+22.22.2 and 24.24.0 downloaded headers and verified their checksums.
+The supported Node range is `^22.22.2 || ^24.15.0 || >=26.0.0`.
+Both stable lockfile audits returned zero findings.
+
+The earlier 2.2.0-rc.1 candidate required Node.js 22.12.0 and used
 java 0.18.0 and node-gyp 12.4.0 and pins tar 8.1.7 via npm overrides.
 The previous candidate used tar 7.5.24. Its production audit reported
 three high-severity packages and the full audit reported two. Both

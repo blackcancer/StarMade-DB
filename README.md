@@ -7,7 +7,7 @@ TypeScript / ESM library for reading and managing StarMade’s HSQLDB data throu
 This release includes Decoder 2.5.0, projected fleet reads, resumable
 exports, geometry revisions and atomic binary edits.
 
-**Upgrade to Node.js 22.12.0 or later before installing.** Node 24 is
+**Upgrade to Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ before installing.** Node 24 is
 recommended. Rebuild the native bridge when changing Node versions.
 
 ```sh
@@ -42,7 +42,7 @@ to avoid starting the native bridge.
 
 ## Requirements and installation
 
-- Node.js 22.12.0 or later. The repository selects Node 24 with `.nvmrc`.
+- Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+. The repository selects Node 24 with `.nvmrc`.
 - Java with a matching JDK when the native `java` dependency must be compiled. Set `JAVA_HOME` to that JDK; a JRE alone does not provide JNI headers.
 - A C/C++ compiler and Python for native dependency compilation.
 - StarMade’s `hsqldb.jar`, matching the database version.

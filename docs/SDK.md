@@ -1,6 +1,6 @@
 # Developing with the SDK
 
-Use Node.js 22.12.0 or later. Reinstall native dependencies after changing Node versions.
+Use Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+. Reinstall native dependencies after changing Node versions.
 
 Check your installation first, then open a world with `withDatabase()`. The
 connection is read-only by default and closes when the callback completes,

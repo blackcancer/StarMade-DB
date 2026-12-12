@@ -306,7 +306,7 @@ JVM startup and enforces a 16 MiB per-frame limit.
 
 ## Reviewing compatibility against v2.1.0
 
-Starting with 2.2.0, the minimum runtime is Node.js 22.12.0.
+Version 2.2.0 supports Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+.
 Upgrade Node 20 applications before upgrading the SDK. Reinstall dependencies
 with the selected runtime in each deployment layout. Do not copy native
 modules built for a different Node ABI.
