@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { JDBCConnectionFactory } from '../../../../src/core/modules/connection/JDBCConnectionFactory.js';
-import { QueryTimeoutError } from '../../../../src/core/errors.js';
+import { ConfigurationError, QueryTimeoutError } from '../../../../src/core/errors.js';
 
 // Fork isolated JVM bootstrap fixtures during module loading, before native test hooks start Java.
 const bootstrapResults=new Map<string,unknown>();
@@ -252,4 +252,125 @@ describe('Probe fallback', () => {
         expect(await connection.ping()).to.equal(true);
         expect(connection.execute.calledOnce).to.equal(true);
     });
+});
+
+describe('JDBC timeout attribution',()=>{
+    afterEach(()=>sinon.restore());
+    for(const outcome of ['confirmed','completed','unknown']){
+        it('drains native calls and reports '+outcome,async()=>{
+            const clock=sinon.useFakeTimers();
+            const {connection,wrapped}=await fixture({timeoutMs:10});
+            let settle!:()=>void;
+            const running=new Promise<number>((resolve,reject)=>{
+                settle=()=>outcome==='completed'?resolve(1):reject(Object.assign(Error('driver'),{sqlState:outcome==='confirmed'?'57014':'08006'}));
+            });
+            const states:string[]=[];
+            const closed=sinon.spy();
+            wrapped.createStatement=async()=>({executeUpdate:()=>running,close:closed,cancel:async()=>{
+                if(outcome==='unknown')throw Error('cancel unavailable');
+            }});
+            const result=rejected(connection.execute('UPDATE T SET X=1',[],{onCancellation:(state:string)=>{
+                states.push(state);
+                if(state==='requested')throw Error('observer failed');
+            }}));
+            await clock.tickAsync(15);
+            expect(states).to.deep.equal(['requested','draining']);
+            expect(closed.called).to.equal(false);
+            settle();
+            const error=await result;
+            expect(error).to.be.instanceOf(QueryTimeoutError);
+            expect(error.context.cancellation).to.equal(outcome);
+            expect(error.context.writeOutcome).to.equal('unknown');
+            expect(states.at(-1)).to.equal(outcome);
+            expect(closed.calledOnce).to.equal(true);
+        });
+    }
+});
+
+describe('Stream cancellation drainage',()=>{
+    it('requests cancellation while executing and closes after settlement',async()=>{
+        const {connection,wrapped}=await fixture();
+        for(const fail of [true,false]){
+            const controller=new AbortController();
+            const events:string[]=[];
+            wrapped.createStatement=async()=>({
+                setMaxRows(){},setQueryTimeout(){},async cancel(){events.push('cancel');if(fail)throw Error('refused');},
+                async executeQuery(){
+                    controller.abort(Error('caller cancelled'));
+                    await new Promise(resolve=>setTimeout(resolve,5));
+                    events.push('settled');
+                    return {resultSet:{closeSync(){events.push('result');}}};
+                },
+                async close(){events.push('closed');}
+            });
+            await rejected(connection.stream('SELECT 1',1,{signal:controller.signal}).next());
+            expect(events).to.deep.equal(['cancel','settled','result','closed']);
+        }
+        const stopped=AbortSignal.abort();
+        await rejected(connection.stream('SELECT 1',1,{signal:stopped}).next());
+    });
+});
+
+it('drains native statement cancellation when no wrapper method exists',async()=>{
+    const {connection,wrapped}=await fixture();
+    const controller=new AbortController();
+    const cancelPromise=sinon.stub().resolves();
+    wrapped.createStatement=async()=>({
+        s:{cancelPromise},setMaxRows(){},setQueryTimeout(){},async close(){},
+        async executeQuery(){controller.abort();throw Error('cancelled');}
+    });
+    await rejected(connection.stream('SELECT 1',1,{signal:controller.signal}).next());
+    expect(cancelPromise.calledOnce).to.equal(true);
+});
+
+it('closes prepared streams on abort during preparation, binding, mapping and fetch',async()=>{
+    for(const phase of ['prepare','bind','metadata','fetch']){
+        const {connection,wrapped}=await fixture();
+        const controller=new AbortController();
+        const cancel=sinon.stub().resolves();
+        const closed=sinon.stub().resolves();
+        const stop=(stage:string)=>{if(phase===stage)controller.abort(Error(stage));};
+        wrapped.prepareStatement=async()=>{
+            stop('prepare');
+            return {ps:{closePromise:closed,setMaxRowsSync(){},setQueryTimeoutSync(){}},cancel,
+                async executeQuery(){return {
+                    getMetaData:()=>({getAllColumnMeta(){stop('metadata');return [];}}),
+                    resultSet:{closeSync(){}}
+                };}};
+        };
+        connection.bind=async()=>stop('bind');
+        connection.rowReader=()=>async()=>{stop('fetch');return [[1]];};
+        const error=await rejected(connection.stream('SELECT ?',1,{parameters:[1],signal:controller.signal}).next());
+        expect(error.message).to.equal(phase);
+        expect(closed.calledOnce).to.equal(true);
+        expect(cancel.callCount).to.equal(phase==='prepare'?0:1);
+    }
+});
+
+it('reuses one statement and layout only inside one fixed-shape read batch',async()=>{
+    const {connection,wrapped}=await fixture();
+    const closePromise=sinon.stub().resolves(),closeSync=sinon.stub();
+    const getAllColumnMeta=sinon.stub().returns([{label:'ID',type:{name:'String'}}]);
+    const ps={closePromise,setQueryTimeoutSync(){},setMaxRowsSync(){}};
+    const stmt={ps,clearParameters:sinon.stub().resolves(),setString:sinon.stub().resolves(),
+        executeQuery:sinon.stub().resolves({getMetaData:()=>({getAllColumnMeta}),resultSet:{closeSync}})};
+    wrapped.prepareStatement=sinon.stub().resolves(stmt);
+    connection.rowReader=()=>async()=>[['10']];
+    const sql='SELECT ID FROM T WHERE V=?';
+    expect(await connection.readGroups(sql,['a','b'],2)).to.deep.equal([[['10']],[['10']]]);
+    expect(getAllColumnMeta.callCount).to.equal(1);
+    expect(wrapped.prepareStatement.callCount).to.equal(1);
+    expect(stmt.clearParameters.callCount).to.equal(2);
+    expect(closePromise.callCount).to.equal(1);
+    expect(closeSync.callCount).to.equal(2);
+    connection.rowReader=()=>async()=>{throw Error('fetch');};
+    await rejected(connection.readGroups(sql,['a'],2));
+    expect(closePromise.callCount).to.equal(2);
+    expect(closeSync.callCount).to.equal(3);
+    stmt.executeQuery.rejects(new ConfigurationError('failure'));
+    expect(await rejected(connection.readGroups(sql,['a'],2))).to.be.instanceOf(ConfigurationError);
+    for(const args of [['DELETE FROM T',[],1],[sql,[],1],[sql,Array(101).fill('a'),1],
+        [sql,['a'],1.2],[sql,['a'],0],[sql,['a'],1002]])await rejected(connection.readGroups(...args));
+    connection.isActive=false;
+    await rejected(connection.readGroups(sql,['a'],1));
 });

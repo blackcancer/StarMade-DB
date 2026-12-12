@@ -15,6 +15,7 @@ import { JDBC, isJvmCreated, addOption, setupClasspath } from 'nodejs-jdbc';
 
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import {createRequire} from 'node:module';
 import { existsSync } from 'fs';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -32,7 +33,7 @@ import {
     ModuleNotInitializedError,
     createErrorFromJDBC
 } from '../../errors.js';
-import { createRowBatchReader } from './JDBCRowBatch.js';
+import { createRowBatchReader, readerReason, finalPage } from './JDBCRowBatch.js';
 import { createModuleLogger, type ModuleLogger } from '../logging/Logger.js';
 import type { BaseModule, HSQLManager } from '../../HSQLManager.js';
 
@@ -191,6 +192,8 @@ export interface JDBCConnectionConfig {
  * @description JDBC Query result interface - simplified based on JDBCTool.js.
  */
 export interface JDBCQueryResult {
+    /** Reader selection on an explicitly diagnosed projection. */
+    reader?: ReturnType<typeof readerReason>;
     /** Column metadata */
     columns: Array<{
         name: string;
@@ -210,12 +213,24 @@ export interface JDBCQueryResult {
  * @description JDBC Connection wrapper interface.
  */
 export interface JDBCExecutionOptions {
+    /** Observe native timeout cancellation and settlement without receiving SQL or parameters. */
+    onCancellation?: (state:'requested'|'draining'|'confirmed'|'completed'|'unknown')=>void;
+    /** Report the selected reader or fallback reason. */
+    explainReader?: boolean;
+    /** Request cancellation of in-flight cursor work and await driver settlement before release. */
+    signal?: AbortSignal;
+    /** Positional bindings for a prepared stream. */
+    parameters?: readonly unknown[];
     /** Deadline in milliseconds; zero explicitly disables the timeout. */
     timeoutMs?: number;
     /** Maximum rows retrieved by JDBC; zero means unlimited. */
     maxRows?: number;
     /** Opt into bounded row blocks where the optional Java reader is available. */
     batchRows?: boolean;
+    /** Maximum buffered rows per read, from 1 to 4096. Defaults to 256. */
+    blockSize?: number;
+    /** Preserve SQL NULL primitives and read DECIMAL/NUMERIC as text with scale. Defaults to legacy conversion. */
+    exactValues?: boolean;
 }
 
 /** Session options restored after a transaction. */
@@ -243,8 +258,10 @@ export interface JDBCConnection {
     execute(sql: string, parameters?: any[], options?: JDBCExecutionOptions): Promise<JDBCQueryResult>;
     /** Read successive batches while the caller owns the connection lease. */
     stream?(sql: string, batchSize: number, options?: JDBCExecutionOptions): AsyncGenerator<JDBCQueryResult>;
+    /** Reuse one statement and its projection within a bounded read-only operation. */
+    readGroups?(sql:string,keys:readonly string[],maxRows:number):Promise<unknown[][][]>;
     /** Execute a prepared write batch on this connection without committing it. */
-    executeWriteBatch?(sql: string, sets: readonly (readonly unknown[])[]): Promise<Int32Array>;
+    executeWriteBatch?(sql: string, sets: readonly (readonly unknown[])[], groupedStrings?: boolean): Promise<Int32Array>;
     /** 
      * Close the connection
      * @returns {Promise<void>} Close operation promise
@@ -434,6 +451,9 @@ class HSQLDBConnection implements JDBCConnection {
         if (!this.isActive || !this.conn) throw new ConnectionError('Connection not active', {connectionId: this.id});
         const timeoutMs = options.timeoutMs ?? this.config.timeoutMs;
         const maxRows = options.maxRows ?? 0;
+        const blockSize=options.blockSize??256;
+        if(!Number.isInteger(blockSize)||blockSize<1||blockSize>4096)
+            throw new ConfigurationError('Invalid buffered block size');
         if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || !Number.isInteger(maxRows) || maxRows < 0) {
             throw new ConfigurationError('Invalid query timeout or row limit', ['timeoutMs', 'maxRows']);
         }
@@ -457,7 +477,7 @@ class HSQLDBConnection implements JDBCConnection {
             const run = () => selects
                 ? (prepared ? statement.executeQuery() : statement.executeQuery(sql))
                 : (prepared ? statement.executeUpdate() : statement.executeUpdate(sql));
-            const value = await this.executeWithDeadline(statement, run, sql, parameters, timeoutMs);
+            const value = await this.executeWithDeadline(statement, run, sql, parameters, timeoutMs, options.onCancellation);
             if (!selects) return {columns: [], rows: [], rowsAffected: value, executionTime: Date.now() - start};
             resultSet = value;
             const metadata = resultSet.getMetaData().getAllColumnMeta();
@@ -467,15 +487,17 @@ class HSQLDBConnection implements JDBCConnection {
                 nullable: true
             }));
             const rows: any[][] = [];
-            const read = this.rowReader(resultSet, metadata, options.batchRows === true);
+            const read = this.rowReader(resultSet, metadata, options.batchRows === true, options.exactValues);
             for (let remaining = maxRows || Infinity; remaining > 0;) {
-                const size = Math.min(256, remaining);
+                const size = Math.min(blockSize, remaining);
                 const page = await read(size);
                 rows.push(...page);
-                if (page.length < size) break;
+                if (finalPage(page,size)) break;
                 remaining -= page.length;
             }
-            return {columns, rows, executionTime: Date.now() - start};
+            const result: JDBCQueryResult = {columns, rows, executionTime: Date.now() - start};
+            if (options.explainReader) result.reader = readerReason(metadata,options.batchRows === true,rowBatchAvailable,options.exactValues === true);
+            return result;
         } catch (error) {
             if (error instanceof HSQLDBError) throw error;
             throw createErrorFromJDBC(sql, error, parameters, {connectionId: this.id});
@@ -507,12 +529,25 @@ class HSQLDBConnection implements JDBCConnection {
     }
 
     /** Choose the JVM block reader or fill a bounded page using the existing driver. */
-    private rowReader(resultSet: any, metadata: any[], batchRows: boolean): (limit: number) => Promise<any[][]> {
-        const fast = batchRows && rowBatchAvailable && createRowBatchReader(metadata);
+    private rowReader(resultSet: any, metadata: any[], batchRows: boolean, exact = false): (limit: number) => Promise<any[][]> {
+        const fast = batchRows && rowBatchAvailable && createRowBatchReader(metadata, exact);
         if (fast) return limit => fast(resultSet.resultSet, limit);
         return async limit => {
             const rows: any[][] = [];
             while (rows.length < limit && resultSet.next()) {
+                if (exact) {
+                    const cursor = resultSet.resultSet;
+                    rows.push(metadata.map((column, index) => {
+                        const type = column.type.name;
+                        if (type === 'BigDecimal') return cursor.getStringSync(index + 1);
+                        if (['Short', 'Boolean', 'Int', 'Float', 'Double'].includes(type)) {
+                            const value = cursor[`get${type}Sync`](index + 1);
+                            return cursor.wasNullSync() ? null : value;
+                        }
+                        return resultSet.fetchResult([column])[column.label];
+                    }));
+                    continue;
+                }
                 const row = resultSet.fetchResult(metadata);
                 rows.push(metadata.map(column => row[column.label || column.name]));
             }
@@ -529,43 +564,125 @@ class HSQLDBConnection implements JDBCConnection {
             !Number.isSafeInteger(batchSize) || batchSize < 1) {
             throw new ConfigurationError('Invalid cursor limits');
         }
+        const signal=options.signal;
+        signal?.throwIfAborted();
+        let cancellation:Promise<void>|undefined;
         let statement: any;
+        const cancel = () => {
+            cancellation = (async()=>{
+                try {
+                    if (statement.cancel) await statement.cancel();
+                    else await (statement.ps ?? statement.s).cancelPromise();
+                } catch { /* Settlement still controls the lease. */ }
+            })();
+        };
         let resultSet: any;
         const start = Date.now();
         try {
-            statement = await this.conn.createStatement();
-            statement.setQueryTimeout(Math.ceil(timeout / 1000));
-            statement.setMaxRows(maxRows);
-            resultSet = await this.executeWithDeadline(statement, () => statement.executeQuery(sql), sql, [], timeout);
+            const parameters = options.parameters;
+            if (parameters?.length) {
+                statement = await this.conn.prepareStatement(sql);
+                signal?.throwIfAborted();
+                signal?.addEventListener('abort',cancel,{once:true});
+                await this.bind(statement, parameters);
+                signal?.throwIfAborted();
+                statement.ps.setQueryTimeoutSync(Math.ceil(timeout / 1000));
+                statement.ps.setMaxRowsSync(maxRows);
+                resultSet = await this.executeWithDeadline(statement, () => statement.executeQuery(), sql, [], timeout, options.onCancellation);
+            } else {
+                statement = await this.conn.createStatement();
+                signal?.throwIfAborted();
+                signal?.addEventListener('abort',cancel,{once:true});
+                statement.setQueryTimeout(Math.ceil(timeout / 1000));
+                statement.setMaxRows(maxRows);
+                resultSet = await this.executeWithDeadline(statement, () => statement.executeQuery(sql), sql, [], timeout, options.onCancellation);
+            }
+            signal?.throwIfAborted();
             const metadata = resultSet.getMetaData().getAllColumnMeta();
             const columns = metadata.map((column: any) => ({
                 name: column.label || column.name, type: column.type?.name || 'VARCHAR', nullable: true
             }));
-            const read = this.rowReader(resultSet, metadata, true);
+            const read = this.rowReader(resultSet, metadata, true, options.exactValues);
             for (let remaining = maxRows || Infinity; remaining > 0;) {
+                signal?.throwIfAborted();
                 const size = Math.min(batchSize, remaining, 1000);
-                const rows = await this.executeWithDeadline(statement, () => read(size), sql, [], timeout);
+                const rows = await this.executeWithDeadline(statement, () => read(size), sql, [], timeout, options.onCancellation);
+                signal?.throwIfAborted();
                 if (rows.length === 0) break;
                 remaining -= rows.length;
                 yield { columns, rows, executionTime: Date.now() - start };
-                if (rows.length < size) break;
+                if (finalPage(rows,size)) break;
             }
         } catch (error) {
+            signal?.throwIfAborted();
             if (error instanceof HSQLDBError) throw error;
             throw createErrorFromJDBC(sql, error, [], { connectionId: this.id });
         } finally {
+            signal?.removeEventListener('abort',cancel);
+            await cancellation;
             try { resultSet?.resultSet?.closeSync(); }
-            finally { if (statement) await statement.close(); }
+            finally {
+                if (statement?.ps) await statement.ps.closePromise();
+                else if (statement) await statement.close();
+            }
         }
     }
 
+    /** Execute a single fixed projection for successive string keys on this exclusive lease. */
+    public async readGroups(sql:string,keys:readonly string[],maxRows:number):Promise<unknown[][][]> {
+        if(!this.isActive||!this.conn)throw new ConnectionError('Connection not active',{connectionId:this.id});
+        if(!/^SELECT\s/i.test(sql)||!keys.length||keys.length>100||
+            !Number.isInteger(maxRows)||maxRows<1||maxRows>1001)
+            throw new ConfigurationError('Invalid grouped read');
+        const groups:unknown[][][]=[];
+        const statement=await this.conn.prepareStatement(sql);
+        try{
+            const timeout=this.config.timeoutMs;
+            statement.ps.setQueryTimeoutSync(Math.ceil(timeout/1000));
+            statement.ps.setMaxRowsSync(maxRows);
+            let layout;
+            for(const key of keys){
+                await statement.clearParameters();
+                await statement.setString(1,key);
+                const result=await this.executeWithDeadline(statement,()=>statement.executeQuery(),sql,[],timeout);
+                try{
+                    layout??=result.getMetaData().getAllColumnMeta();
+                    const read=this.rowReader(result,layout,true);
+                    const rows:unknown[][]=[];
+                    while(rows.length<maxRows){
+                        const size=maxRows-rows.length;
+                        const page=await this.executeWithDeadline(statement,()=>read(size),sql,[],timeout);
+                        rows.push(...page);
+                        if(finalPage(page,size))break;
+                    }
+                    groups.push(rows);
+                }finally{result.resultSet.closeSync();}
+            }
+            return groups;
+        }catch(error){
+            if(error instanceof HSQLDBError)throw error;
+            throw createErrorFromJDBC(sql,error,[],{connectionId:this.id});
+        }finally{await statement.ps.closePromise();}
+    }
+
     /** Apply a native prepared batch on the leased transaction session. */
-    public async executeWriteBatch(sql: string, sets: readonly (readonly unknown[])[]): Promise<Int32Array> {
+    public async executeWriteBatch(sql: string, sets: readonly (readonly unknown[])[], groupedStrings?: boolean): Promise<Int32Array> {
         if (!this.isActive || !this.conn) throw new ConnectionError('Connection not active', { connectionId: this.id });
         const statement = await this.conn.prepareStatement(sql);
         try {
             statement.ps.setQueryTimeoutSync(Math.ceil(this.config.timeoutMs / 1000));
-            for (const parameters of sets) {
+            if (groupedStrings) {
+                const width = sets[0]?.length;
+                if (!width || sets.some(row => row.length !== width || Array.from(row).some(value => value !== null && typeof value !== 'string'))) {
+                    throw new ConfigurationError('Grouped binding requires rows of nullable strings');
+                }
+            }
+            if (groupedStrings && rowBatchAvailable) {
+                const width = sets[0].length;
+                const java = createRequire(import.meta.url)('java');
+                await java.callStaticMethodPromise('StarMadeJdbcRows','addRows',statement.ps,width,
+                    java.newArray('java.lang.String',sets.flat()));
+            } else for (const parameters of sets) {
                 await this.bind(statement, parameters);
                 statement.ps.addBatchSync();
             }
@@ -579,7 +696,8 @@ class HSQLDBConnection implements JDBCConnection {
     }
 
     /** Cancel expired work and drain it before allowing the connection to be reused. */
-    private async executeWithDeadline(statement: any, run: () => Promise<any>, sql: string, parameters: any[], timeoutMs: number): Promise<any> {
+    private async executeWithDeadline(statement: any, run: () => Promise<any>, sql: string, parameters: any[], timeoutMs: number,
+        observer?: JDBCExecutionOptions['onCancellation']): Promise<any> {
         if (timeoutMs === 0) return run();
         let timer: NodeJS.Timeout | undefined;
         const running = run();
@@ -590,14 +708,21 @@ class HSQLDBConnection implements JDBCConnection {
             return await Promise.race([running, deadline]);
         } catch (error) {
             if (error instanceof QueryTimeoutError) {
+                const notify = (state:Parameters<NonNullable<typeof observer>>[0]) => {
+                    try { observer?.(state); } catch { /* Telemetry cannot interfere with drainage. */ }
+                };
+                notify('requested');
                 try {
                     if (statement.cancel) await statement.cancel();
                     else await (statement.ps ?? statement.s).cancelPromise();
-                } finally {
-                    // A Java call may still be completing after cancellation.
-                    // Never hand its connection to a different borrower meanwhile.
-                    await running.catch(() => {});
-                }
+                } catch { /* A failed request does not settle the native operation. */ }
+                notify('draining');
+                const cancellation = await running.then(()=>'completed' as const,
+                    cause=>cause?.sqlState==='57014'?'confirmed' as const:'unknown' as const);
+                notify(cancellation);
+                throw new QueryTimeoutError(sql,timeoutMs,parameters,{
+                    cancellation,writeOutcome:/^\s*(SELECT|SHOW|VALUES|TABLE|EXPLAIN)\b/i.test(sql)?'read-only':'unknown'
+                });
             }
             throw error;
         } finally {

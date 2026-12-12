@@ -234,12 +234,16 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      * @type {object}
      */
     private stats: {
+        admitted:number;
+        clears:number;
         hitCount: number;
         missCount: number;
         evictionCount: number;
         expirationCount: number;
         lastCleanup: Date;
     } = {
+        admitted:0,
+        clears:0,
         hitCount: 0,
         missCount: 0,
         evictionCount: 0,
@@ -424,6 +428,7 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
         // Update access tracking for LRU
         entry.accessedAt = new Date();
         entry.accessCount++;
+        this.accessOrder.delete(key);
         this.accessOrder.set(key, ++this.accessCounter);
         
         this.stats.hitCount++;
@@ -466,7 +471,7 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
             const sizeBytes = this.estimateSize(value);
             
             // Check if we need to evict entries
-            await this.ensureCapacity(sizeBytes);
+            await this.ensureCapacity(sizeBytes,key);
             
             const entry: CacheEntry<T> = {
                 value,
@@ -485,6 +490,8 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
             }
 
             this.cache.set(key, entry);
+            this.stats.admitted++;
+            this.accessOrder.delete(key);
             this.accessOrder.set(key, ++this.accessCounter);
             this.currentSizeBytes += sizeBytes;
 
@@ -585,6 +592,7 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
             });
         }
 
+        this.stats.clears++;
         if (!pattern) {
             // Clear all entries
             const count = this.cache.size;
@@ -637,6 +645,7 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
             });
         }
 
+        this.stats.clears++;
         if (!pattern) {
             return Array.from(this.cache.keys());
         }
@@ -649,19 +658,21 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      * Gets the current statistics of the cache.
      * @returns {CacheStats} An object containing the current cache statistics.
      */
-    public getStats(): CacheStats {
+    public getStats(): CacheStats & {admitted:number;clears:number} {
         const totalRequests = this.stats.hitCount + this.stats.missCount;
         const hitRatio = totalRequests > 0 ? this.stats.hitCount / totalRequests : 0;
 
         return {
             totalEntries: this.cache.size,
             totalSizeBytes: this.currentSizeBytes,
+            admitted:this.stats.admitted,
+            clears:this.stats.clears,
             hitCount: this.stats.hitCount,
             missCount: this.stats.missCount,
             hitRatio,
             evictionCount: this.stats.evictionCount,
             expirationCount: this.stats.expirationCount,
-            lastCleanup: this.stats.lastCleanup,
+            lastCleanup: new Date(this.stats.lastCleanup),
             uptime: Date.now() - this.startTime
         };
     }
@@ -806,9 +817,14 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      * @param {number} sizeBytes - The size of the new entry in bytes.
      * @returns {Promise<void>}
      */
-    private async ensureCapacity(sizeBytes: number): Promise<void> {
+    private async ensureCapacity(sizeBytes: number,key:string): Promise<void> {
+        const previous=this.cache.get(key);
+        if(previous){
+            sizeBytes-=previous.sizeBytes;
+            this.accessOrder.delete(key);
+        }
         // Check entry count limit
-        if (this.cache.size >= this.config!.maxEntries) {
+        if (!previous && this.cache.size >= this.config!.maxEntries) {
             await this.evictLRU(1);
         }
 
@@ -827,19 +843,16 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      * @returns {Promise<void>}
      */
     private async evictLRU(count: number): Promise<void> {
-        const sortedByAccess = Array.from(this.accessOrder.entries())
-            .sort((a, b) => a[1] - b[1]) // Sort by access order (oldest first)
-            .slice(0, count)
-            .map(([key]) => key);
-
-        for (const key of sortedByAccess) {
+        let evictedCount=0;
+        for (const key of this.accessOrder.keys()) {
             await this.delete(key);
             this.stats.evictionCount++;
+            if (++evictedCount >= count) break;
         }
 
         this.logger.debug('LRU eviction completed', {
             operation: 'evict-lru',
-            evictedCount: sortedByAccess.length
+            evictedCount
         });
     }
 
@@ -852,10 +865,7 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      */
     private async evictToFreeBytes(bytesToFree: number): Promise<void> {
         let freedBytes = 0;
-        const sortedByAccess = Array.from(this.accessOrder.entries())
-            .sort((a, b) => a[1] - b[1]); // Sort by access order (oldest first)
-
-        for (const [key] of sortedByAccess) {
+        for (const key of this.accessOrder.keys()) {
             const entry = this.cache.get(key);
             if (entry) {
                 freedBytes += entry.sizeBytes;
@@ -935,33 +945,22 @@ export class CacheManager implements BaseModule, ModuleEventEmitter<ModuleEvent>
      * @param {any} value - The value to estimate the size of.
      * @returns {number} The estimated size in bytes.
      */
-    private estimateSize(value: any): number {
-        if (value === null || value === undefined) {
-            return 0;
+    private estimateSize(value: any, seen = new WeakSet<object>()): number {
+        if (value == null) return 0;
+        if (typeof value === 'string') return value.length * 2;
+        if (typeof value === 'boolean') return 1;
+        if (typeof value !== 'object' || value instanceof Date) return 8;
+        if (seen.has(value)) return 0;
+        seen.add(value);
+        if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return value.byteLength;
+        let bytes = 0;
+        if (value instanceof Set || Array.isArray(value)) {
+            for (const item of value) bytes += this.estimateSize(item,seen);
+        } else {
+            const entries = value instanceof Map ? value : Object.entries(value);
+            for (const [key,item] of entries) bytes += this.estimateSize(key,seen)+this.estimateSize(item,seen);
         }
-
-        if (typeof value === 'string') {
-            return value.length * 2; // UTF-16 encoding
-        }
-
-        if (typeof value === 'number') {
-            return 8; // 64-bit number
-        }
-
-        if (typeof value === 'boolean') {
-            return 1;
-        }
-
-        if (value instanceof Date) {
-            return 8;
-        }
-
-        // For objects and arrays, use JSON length as approximation
-        try {
-            return JSON.stringify(value).length * 2;
-        } catch {
-            return 1024; // Default estimate for non-serializable objects
-        }
+        return bytes;
     }
 
     /**

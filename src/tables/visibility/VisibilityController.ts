@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Visibility Controller
  *
@@ -183,7 +184,7 @@ export class VisibilityController extends BaseController<VisibilityModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `VISIBILITY:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `VISIBILITY:find-all:${JSON.stringify(options)}:${scope(this.manager).version('VISIBILITY')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

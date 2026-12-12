@@ -3,12 +3,56 @@
 This guide describes the current source API. Package version is declared in
 [package.json](../package.json); historical releases are in [CHANGELOG.md](../CHANGELOG.md).
 
+StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan inspection](SDK.md#compact-reads-and-plan-inspection).
+For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
+to avoid starting the native bridge.
+
+## Transaction and cache changes in 2.2.0
+
+Use [transaction controllers](SDK.md#transaction-controllers-and-cache-policies)
+for projected reads, single-column reference checks and ordered writes
+on one lease. The same section explains manager-local invalidation,
+lookup policies, schema comparisons and BIGINT handling.
+[Scheduling and diagnostics](SDK.md#opt-in-scheduling-and-diagnostics)
+covers reservation windows, bulk admission, probe timing, module flags,
+redacted reports and the loaded JDBC driver digest.
+
+## Projected reads and maintenance
+
+The [projection guide](SDK.md#projected-relations-and-exact-totals) covers
+fleet relation budgets, route adjacency, name collisions, effects and exact
+totals. The [transaction guide](SDK.md#atomic-inserts-and-maintenance)
+covers native inserts, guarded fleet changes and visibility cleanup.
+See [bounded output](SDK.md#inspection-and-bounded-output) for Decoder
+2.5.0 inspection, validation and CLI field selection.
+
+JDBC SMR1 blocks stop between rows once the encoded frame reaches 1 MiB.
+A single row may cross this target. The frame, including its header and
+row count, must fit in 16 MiB. The Java helper raises SQLSTATE 22001
+on overflow. Size limits apply to the binary frame before Base64, not to
+driver memory or the whole result. The SDK continues after a short
+byte-limited block and rejects malformed frames without replaying the
+cursor. Rebuild the helper and restart Java after upgrading.
+
+## Profiling and lifecycle controls
+
+Use [table profiles](SDK.md#cost-limited-table-profiles) to select columns
+and control the cost of counting and grouping. Use `db.invalidate(tables)`
+after external changes to known tables and `db.invalidate()` after DDL.
+The returned `source` tells callers whether a statistic was measured.
+
+[Retry and shutdown](SDK.md#retry-and-shutdown) covers `db.selectRetryable`,
+`db.drain`, JDBC cancellation events and unknown write outcomes.
+`db.exportRows` reports `firstRowMs`, `lastRowMs` and `consumerMs`.
+The first two measure time from export start to delivery. A slow sink
+delays the next row. See the [sink measurements](PERFORMANCE.md#export-sink-timing).
+
 ## Prepare the environment
 
 Follow [installation requirements](../README.md#requirements-and-installation). Set
 `JAVA_HOME` to a JDK when compiling the native bridge and `HSQLDB_JAR` to the game driver,
 for example `/srv/StarMade/lib/hsqldb.jar`. This checkout also requires its sibling
-`StarMade-Decoder` project at `v2.3.0`, installed and built. Use an isolated
+`StarMade-Decoder` project at `v2.5.0`, installed and built. Use an isolated
 database copy for development and tests.
 
 ## Reference and exports
@@ -23,7 +67,21 @@ Import runtime classes from `starmade-db`. Supported subpaths are `starmade-db/c
 
 The SDK can read binary cells with structured diagnostics, apply edits against
 an observed revision, and inspect an entity alongside a caller-selected
-resource using StarMade-Decoder 2.3.0. See the [SDK guide](SDK.md).
+resource using StarMade-Decoder 2.5.0. See the [SDK guide](SDK.md).
+
+### Diagnostics without importing the bridge
+
+```typescript
+import { doctor } from 'starmade-db/doctor';
+const checks = await doctor('tests/sandbox', 'test_world');
+console.log(checks.filter(check => !check.ok));
+```
+
+This subpath loads the bridge only when checking it. Import it independently
+of the root package to diagnose a missing JVM. On the local Node 20 and
+Decoder 2.5.0 setup, the median import cost over seven fresh processes
+was 15.30 ms versus 406.86 ms for the full root. This excludes running
+the checks and opening a database.
 
 ## Manager and modules
 
@@ -38,6 +96,27 @@ is disabled; check before calling it. `QueryExecutor` is initialized and registe
 See the complete [setup example](../README.md#read-data).
 
 ## Query execution
+
+The [commands and SDK examples](SDK.md#commands-and-sdk-reads)
+cover read projections and aggregation. See [cursor admission](SDK.md#cursor-admission-and-export-recovery)
+for prepared streaming. The private SMR1 frame carries the layout and a row
+count. Rebuild the Java helper and restart the JVM when upgrading. A corrupt
+frame rejects the read without restarting a partially consumed cursor.
+Exact block reads preserve duplicate aliases by position. Legacy reads retain
+the existing label-based fallback.
+
+The executor tracks up to 1,000 recently used statement hashes. Cache hits
+refresh eviction order without renewing TTL. Byte accounting estimates row
+payloads, not total process RSS. Known session functions, sequence reads,
+locking selects and volatile expressions bypass caching. Use `enableCaching:
+false` for other statements with external or session-dependent behavior.
+
+See [typed filters](SDK.md#composing-filters) for nested predicates and
+[narrow reads](SDK.md#narrow-reads-and-exact-values) for positional ID
+lookup, pagination and the opt-in exact JDBC conversion contract.
+Regular queries accept `batchRows` and `exactValues`. Streams already
+request blocks where supported. Pass `maxRows` to `ParameterizedQuery.execute`
+to cap JDBC results. The regular executor uses `maxResultSize`.
 
 - `QueryExecutor.executeQuery(sql, options)` executes SQL without parameters.
 - `executeParameterizedQuery(sql, parameters, options)` binds positional `?` placeholders.
@@ -224,3 +303,56 @@ row reader during `npm run build`. The output is compatible with Java 8+
 and contains independent JDBC code. The build falls back to the standard
 driver when a compiler is unavailable. The helper is installed before
 JVM startup and enforces a 16 MiB per-frame limit.
+
+## Reviewing compatibility against v2.1.0
+
+Starting with 2.2.0, the minimum runtime is Node.js 22.12.0.
+Upgrade Node 20 applications before upgrading the SDK. Reinstall dependencies
+with the selected runtime in each deployment layout. Do not copy native
+modules built for a different Node ABI.
+
+StarMade-DB 2.2.0 bundles Decoder 2.5.0 and Java bridge 0.18.0.
+Rebuild native dependencies for the target Node ABI. Source builds require
+the matching sibling Decoder checkout. Use a disposable snapshot for
+migration tests. The new worker, startup probe, pool presets and grouped
+binding are opt-in. See the [SDK guide](SDK.md#startup-measurements-and-pool-profiles).
+
+Regenerate the references, then run `node scripts/api-diff.mjs v2.1.0`.
+The comparator reports file-qualified declarations, entry points, error
+literals and the manager defaults block. It is a review aid rather than a
+structural compatibility proof. The row contract checker now includes nested
+members, so many apparent additions are documentation coverage changes.
+
+- `RowId` moved to a shared module but remains re-exported by the facade.
+- `close()` still returns Promise<void>. Calls now share one teardown.
+- `page()` accepts more key types and returns `hasMore`. Treat the token as
+  opaque. The new implementation accepts the original numeric format, but
+  old versions cannot decode new tokens. Finish or discard outstanding
+  cursors before downgrading. Review consumers parsing tokens before release.
+- The raw conversion default remains unchanged. Exact reads require opt-in.
+
+### Typed keys, snapshots and writes
+
+See the [SDK examples](SDK.md#reusable-projections-and-structural-snapshots)
+for `Projection<T>`, `TableKey<T>`, `StructuralSnapshot`, `diffSchema`,
+`db.schemaSnapshot()` and `db.snapshotLookup()`. The structural snapshot
+is distinct from the existing deep analyzer report. Writable worlds also
+support [db.atomic and WriteSession](SDK.md#atomic-writes-on-a-disposable-world).
+
+### JDBC wall-clock values
+
+For HSQLDB columns without a time zone, both exact readers expose DATE as
+`YYYY-MM-DD`, TIME as `HH:mm:ss` and TIMESTAMP as a date, space and time
+with the driver's fractional part. SQL NULL remains null. Treat these
+strings as local calendar values. No UTC offset or indication of the
+first or second occurrence of a repeated hour is included. Do not infer
+a unique instant from the string alone. TIME uses the JDBC Time getter
+and does not promise fractional seconds. A JavaScript Date parameter
+is bound separately as ISO text.
+
+The local probe runs `tools/benchmark-time.mjs` with TZ set to UTC
+and Europe/Paris in separate processes. Both readers agreed with
+independent expected values at the spring boundary and during and
+after the repeated autumn hour, including six fractional digits for
+TIMESTAMP. Nonexistent local times and zone-bearing SQL types are
+outside this check.

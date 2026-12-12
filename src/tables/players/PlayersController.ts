@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Players Controller
  * 
@@ -592,7 +593,7 @@ export class PlayersController extends BaseController<PlayersModel> {
         }
 
         // Build cache key
-        const cacheKey = `players:search:${JSON.stringify(options)}`;
+        const cacheKey = `players:search:${JSON.stringify(options)}:${scope(this.manager).version('PLAYERS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching && !queryOptions.skipCache) {
@@ -709,7 +710,7 @@ export class PlayersController extends BaseController<PlayersModel> {
         this.ensureInitialized();
 
         // Build cache key
-        const cacheKey = `players:by-name:${name.toLowerCase()}`;
+        const cacheKey = `players:by-name:${name.toLowerCase()}:${scope(this.manager).version('PLAYERS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching) {

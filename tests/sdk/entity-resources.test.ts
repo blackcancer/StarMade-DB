@@ -54,6 +54,19 @@ describe('SDK entity resources and document edits', () => {
             });
             assert.equal(!capped.ok && capped.diagnostic.code, 'E_LIMIT');
 
+            const geometry = await resources.inspectEntityResource({ kind:'geometry', source:region, scope:'ship' });
+            assert.ok(geometry.ok && geometry.kind === 'geometry');
+            assert.equal(geometry.value.segments.size,1);
+            assert.equal(geometry.update.kind,'full');
+            const again = await resources.inspectEntityResource({kind:'geometry',source:region,scope:'ship',
+                previous:geometry.value, receiverId:geometry.value.id});
+            assert.ok(again.ok && again.kind === 'geometry' && again.update.kind === 'delta');
+            assert.equal(again.update.patches.length,0);
+            const missing = await resources.inspectEntityResource({kind:'geometry',source:region+'.missing',scope:'ship'});
+            assert.equal(missing.ok,false);
+            await assert.rejects(()=>resources.inspectEntityResource({kind:'geometry',source:region,scope:'ship',
+                options:{signal:AbortSignal.abort()}}),{name:'AbortError'});
+
             const slot = Array.from({ length: 4096 }, (_, index) => index).find(index => bytes.readInt16BE(4 + index * 4))!;
             const calls: number[][] = [];
             const source = { size: bytes.length, async readAt(offset: number, length: number) {

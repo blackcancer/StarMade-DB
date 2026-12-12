@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Systems Controller
  * 
@@ -502,7 +503,7 @@ export class SystemsController extends BaseController<SystemsModel> {
         }
 
         // Build cache key
-        const cacheKey = `systems:search:${JSON.stringify(options)}`;
+        const cacheKey = `systems:search:${JSON.stringify(options)}:${scope(this.manager).version('SYSTEMS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching && !queryOptions.skipCache) {
@@ -578,7 +579,7 @@ export class SystemsController extends BaseController<SystemsModel> {
         const params = [x, y, z];
 
         // Build cache key
-        const cacheKey = `systems:by-coords:${x},${y},${z}`;
+        const cacheKey = `systems:by-coords:${x},${y},${z}:${scope(this.manager).version('SYSTEMS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching) {
@@ -937,37 +938,17 @@ export class SystemsController extends BaseController<SystemsModel> {
         this.ensureInitialized();
 
         try {
-            // Get total count first
-            const totalCountSql = 'SELECT COUNT(*) as "total_count" FROM SYSTEMS';
-            const totalResult = await this.executeQuery(totalCountSql, []);
-            const totalSystems = parseInt(totalResult[0]?.total_count || '0', 10);
-
-            // Get coordinate extents
-            const extentsSql = `
-                SELECT 
-                    MIN(X) as "min_x", MAX(X) as "max_x",
-                    MIN(Y) as "min_y", MAX(Y) as "max_y",
-                    MIN(Z) as "min_z", MAX(Z) as "max_z"
-                FROM SYSTEMS
-            `;
-            const extentsResult = await this.executeQuery(extentsSql, []);
-            const extents = extentsResult[0] || {};
-
-            // Get owned systems count
-            const ownedSql = `SELECT COUNT(*) as "owned_count" FROM SYSTEMS WHERE OWNER_UID IS NOT NULL AND OWNER_UID != ''`;
-            const ownedResult = await this.executeQuery(ownedSql, []);
-            const ownedSystems = parseInt(ownedResult[0]?.owned_count || '0', 10);
-
-            // Get player-owned systems count
-            const playerOwnedSql = `SELECT COUNT(*) as "player_count" FROM SYSTEMS WHERE OWNER_UID IS NOT NULL AND OWNER_UID != '' AND OWNER_UID NOT LIKE 'NPC-%'`;
-            const playerOwnedResult = await this.executeQuery(playerOwnedSql, []);
-            const playerOwnedSystems = parseInt(playerOwnedResult[0]?.player_count || '0', 10);
-
-            // Get NPC-owned systems count
-            const npcOwnedSql = `SELECT COUNT(*) as "npc_count" FROM SYSTEMS WHERE OWNER_UID IS NOT NULL AND OWNER_UID LIKE 'NPC-%'`;
-            const npcOwnedResult = await this.executeQuery(npcOwnedSql, []);
-            const npcOwnedSystems = parseInt(npcOwnedResult[0]?.npc_count || '0', 10);
-
+            const sql = `SELECT COUNT(*) AS "total_count",
+                COUNT(CASE WHEN OWNER_UID <> '' THEN 1 END) AS "owned_count",
+                COUNT(CASE WHEN OWNER_UID LIKE 'NPC-%' THEN 1 END) AS "npc_count",
+                MIN(X) AS "min_x", MAX(X) AS "max_x",
+                MIN(Y) AS "min_y", MAX(Y) AS "max_y",
+                MIN(Z) AS "min_z", MAX(Z) AS "max_z" FROM SYSTEMS`;
+            const [extents = {}] = await this.executeQuery(sql, []);
+            const totalSystems = Number(extents.total_count ?? 0);
+            const ownedSystems = Number(extents.owned_count ?? 0);
+            const npcOwnedSystems = Number(extents.npc_count ?? 0);
+            const playerOwnedSystems = ownedSystems - npcOwnedSystems;
             const neutralSystems = totalSystems - ownedSystems;
 
             // Get systems by type

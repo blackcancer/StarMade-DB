@@ -1,3 +1,4 @@
+import {changedTable,writes} from '../../CacheScope.js';
 /**
  * Transaction Context Module
  * 
@@ -149,6 +150,8 @@ export interface TransactionContextState {
  * Manages savepoints, query execution, and transaction state.
  */
 export class TransactionContext {
+    /** Dependencies affected by successfully executed writes. */
+    readonly affectedTables=new Set<string|undefined>();
     /** Identifier of the transaction represented by this context. */
     private readonly transactionId: string;
     /** Exclusive JDBC session borrowed for this transaction. */
@@ -244,6 +247,7 @@ export class TransactionContext {
             // CRITICAL FIX: Use the JDBCConnection interface properly
             // The connection object has an execute method that returns JDBCQueryResult
             const jdbcResult = await this.connection.execute(sql, parameters);
+            if(writes(sql))this.affectedTables.add(changedTable(sql));
 
             const executionTime = Date.now() - startTime;
 
@@ -309,7 +313,10 @@ export class TransactionContext {
      * Let a failure escape the transaction callback to roll back partial writes.
      * @param batch Parameterized INSERT, UPDATE, DELETE or MERGE and its parameter sets.
      */
-    public async executeWriteBatch(batch: BatchParameters): Promise<Int32Array> {
+    public async executeWriteBatch(batch: BatchParameters & {
+        /** Opt into a single JNI call for rectangular batches of nullable strings. */
+        groupedStrings?: boolean;
+    }): Promise<Int32Array> {
         this.ensureValid();
         if (!/^\s*(INSERT|UPDATE|DELETE|MERGE)\b/i.test(batch.sql) ||
             batch.parameterSets.length < 1 || batch.parameterSets.length > 1000) {
@@ -323,7 +330,8 @@ export class TransactionContext {
             throw new ConfigurationError('The transaction connection does not support native write batches');
         }
         const start = Date.now();
-        const counts = await this.connection.executeWriteBatch(batch.sql, batch.parameterSets);
+        this.affectedTables.add(changedTable(batch.sql));
+        const counts = await this.connection.executeWriteBatch(batch.sql, batch.parameterSets, batch.groupedStrings);
         if (counts.length !== batch.parameterSets.length || counts.some((count: number) => count < -2 || count === -1)) {
             throw new HSQLDBError('JDBC reported an incomplete write batch', 'SQL_EXECUTION_FAILED');
         }

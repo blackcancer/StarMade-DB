@@ -101,3 +101,20 @@ describe('Relationship analysis identifier quoting',()=>{
         await a.destroy();
     });
 });
+
+it('samples each distinct column once per discovery and refreshes the next run',async()=>{
+    const a=analyzer();
+    a.config.enableDataSampling=true;
+    const execute=sinon.stub().resolves({rows:[[1],[2]]});
+    a.connectionManager.getConnection=async()=>({execute});
+    const tables=['A','B','C'].map(table);
+    expect(await a.discoverDataPatternRelationships(tables)).to.have.length(12);
+    expect(execute.callCount).to.equal(6);
+    execute.resolves({rows:[]});
+    expect(await a.discoverDataPatternRelationships(tables)).to.deep.equal([]);
+    expect(execute.callCount).to.equal(12);
+    const samples=new Map();
+    for(let i=0;i<34;i++)await a.analyzeDataCorrelation({execute},'A',String(i),'B',String(i),samples);
+    expect(samples.size).to.equal(64);
+    await a.destroy();
+});

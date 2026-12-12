@@ -1,6 +1,6 @@
 {
   "name": "starmade-db",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Unified module for interacting with StarMade's HSQLDB database via JDBC - Modular Architecture",
   "type": "module",
   "main": "dist/core/index.js",
@@ -26,6 +26,18 @@
       "types": "./dist/core/interfaces.d.ts",
       "import": "./dist/core/interfaces.js"
     },
+    "./offline": {
+      "types": "./dist/sdk/Offline.d.ts",
+      "import": "./dist/sdk/Offline.js"
+    },
+    "./worker": {
+      "types": "./dist/sdk/ReadWorker.d.ts",
+      "import": "./dist/sdk/ReadWorker.js"
+    },
+    "./doctor": {
+      "types": "./dist/sdk/Doctor.d.ts",
+      "import": "./dist/sdk/Doctor.js"
+    },
     "./errors": {
       "types": "./dist/core/errors.d.ts",
       "import": "./dist/core/errors.js"
@@ -34,6 +46,7 @@
   "files": [
     "dist/",
     "scripts/starmade-db.mjs",
+    "scripts/read-worker.mjs",
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",
@@ -46,7 +59,7 @@
   "scripts": {
     "prepare": "npm run build",
     "build": "rimraf dist .tsbuildinfo && tsc && node scripts/copy-sdk-types.mjs && node scripts/build-jdbc-rows.mjs",
-    "build:watch": "tsc --watch",
+    "build:watch": "node scripts/watch.mjs",
     "build:prod": "rimraf dist .tsbuildinfo && tsc --project tsconfig.prod.json && node scripts/copy-sdk-types.mjs && node scripts/build-jdbc-rows.mjs",
     "clean": "rimraf dist .tsbuildinfo",
     "test": "npm run build && node scripts/run-tests.mjs",
@@ -79,7 +92,7 @@
   "author": "InitSysRev",
   "license": "MIT",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "nodejs-jdbc": "^0.1.5",
@@ -102,26 +115,26 @@
     "typescript": "^5.8.3"
   },
   "overrides": {
-    "java": "0.16.2",
+    "java": "0.18.0",
     "cross-spawn": "^7.1.2",
     "glob": "^15.0.3",
     "minimatch": "^11.0.12",
     "node-gyp": "^12.4.0",
     "serialize-javascript": "^7.1.3",
-    "tar": "^7.5.24",
+    "tar": "8.1.7",
     "nodejs-jdbc": {
-      "java": "0.16.2",
+      "java": "0.18.0",
       "uuid": "^11.1.1"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/InitSysRev/StarMade-DB.git"
+    "url": "https://github.com/blackcancer/StarMade-DB.git"
   },
   "bugs": {
-    "url": "https://github.com/InitSysRev/StarMade-DB/issues"
+    "url": "https://github.com/blackcancer/StarMade-DB/issues"
   },
-  "homepage": "https://github.com/InitSysRev/StarMade-DB#readme",
+  "homepage": "https://github.com/blackcancer/StarMade-DB#readme",
   "c8": {
     "all": true,
     "src": [

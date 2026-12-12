@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Entities Controller
  * 
@@ -691,7 +692,7 @@ export class EntitiesController extends BaseController<EntitiesModel> {
         }
 
         // Build cache key
-        const cacheKey = `entities:search:${JSON.stringify(options)}`;
+        const cacheKey = `entities:search:${JSON.stringify(options)}:${scope(this.manager).version('ENTITIES')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching && !queryOptions.skipCache) {
@@ -768,7 +769,7 @@ export class EntitiesController extends BaseController<EntitiesModel> {
         const params = [uid];
 
         // Build cache key
-        const cacheKey = `entities:by-uid:${uid}`;
+        const cacheKey = `entities:by-uid:${uid}:${scope(this.manager).version('ENTITIES')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching) {

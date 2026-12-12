@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: starmade-db-github-package-v2.1.0
+  group: starmade-db-github-package
   cancel-in-progress: false
 
 jobs:
@@ -19,31 +19,36 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
           registry-url: https://npm.pkg.github.com
       - name: Download and verify the npm release archive
         run: |
+          version="$(node scripts/check-release.mjs)"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
           curl --fail --silent --show-error --location --retry 3 \
-            https://github.com/blackcancer/StarMade-DB/releases/download/v2.1.0/starmade-db-2.1.0.tgz \
-            --output starmade-db-2.1.0.tgz
-          printf '%s\n' 'c39bd89e35321df69bddf020c496e66cbde599029bf392a4d3d2904b5ec8f119  starmade-db-2.1.0.tgz' \
-            | sha256sum --check
-          tar -xzf starmade-db-2.1.0.tgz
+            "https://github.com/blackcancer/StarMade-DB/releases/download/v$version/starmade-db-$version.tgz" \
+            --output release.tgz
+          node scripts/check-release.mjs release.tgz
+          tar -xzf release.tgz
       - name: Set the registry package name and verify the packed files
         run: |
           cd package
           npm pkg set name=@blackcancer/starmade-db publishConfig.registry=https://npm.pkg.github.com
           npm pack --ignore-scripts --json --pack-destination .. > ../pack.json
           cd ..
+          node scripts/check-release.mjs release.tgz pack.json
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
 
           const [pack] = JSON.parse(readFileSync('pack.json', 'utf8'));
           assert.equal(pack.name, '@blackcancer/starmade-db');
-          assert.equal(pack.version, '2.1.0');
+          assert.equal(pack.version, process.env.RELEASE_VERSION);
           const files = pack.files.map(entry => entry.path);
           const prohibited = files.filter(path =>
             /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i.test(path) ||
@@ -59,5 +64,5 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm publish ./blackcancer-starmade-db-2.1.0.tgz --ignore-scripts --registry https://npm.pkg.github.com
-          npm view @blackcancer/starmade-db@2.1.0 name version repository.url --registry https://npm.pkg.github.com
+          npm publish "./blackcancer-starmade-db-$RELEASE_VERSION.tgz" --ignore-scripts --registry https://npm.pkg.github.com
+          npm view "@blackcancer/starmade-db@$RELEASE_VERSION" name version repository.url --registry https://npm.pkg.github.com

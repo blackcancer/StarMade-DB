@@ -733,6 +733,7 @@ export class RelationshipAnalyzer implements BaseModule {
         }
 
         const relationships: RelationshipPattern[] = [];
+        const samples=new Map<string,Set<unknown>>();
         const connection = await this.connectionManager.getConnection();
 
         try {
@@ -767,7 +768,7 @@ export class RelationshipAnalyzer implements BaseModule {
                                     sourceTable.name,
                                     sourceColumn.name,
                                     targetTable.name,
-                                    targetColumn.name
+                                    targetColumn.name, samples
                                 );
 
                                 // Si le ratio de correspondance est élevé, suggérer une relation
@@ -839,33 +840,25 @@ export class RelationshipAnalyzer implements BaseModule {
         sourceTable: string,
         sourceColumn: string,
         targetTable: string,
-        targetColumn: string
+        targetColumn: string,
+        samples=new Map<string,Set<unknown>>()
     ): Promise<number> {
         try {
-            // Échantillonner les données des deux colonnes
             const sampleSize = Math.min(this.config.sampleSize, 1000);
-
-            const sourceSampleSql = `
-                SELECT DISTINCT ${this.quoteIdentifier(sourceColumn)} 
-                FROM ${this.quoteIdentifier(sourceTable)} 
-                WHERE ${this.quoteIdentifier(sourceColumn)} IS NOT NULL
-                LIMIT ${sampleSize}
-            `;
-
-            const targetSampleSql = `
-                SELECT DISTINCT ${this.quoteIdentifier(targetColumn)} 
-                FROM ${this.quoteIdentifier(targetTable)} 
-                WHERE ${this.quoteIdentifier(targetColumn)} IS NOT NULL
-                LIMIT ${sampleSize}
-            `;
-
-            const [sourceResult, targetResult] = await Promise.all([
-                connection.execute(sourceSampleSql),
-                connection.execute(targetSampleSql)
-            ]);
-
-            const sourceValues = new Set(sourceResult.rows.map((row: any[]) => row[0]));
-            const targetValues = new Set(targetResult.rows.map((row: any[]) => row[0]));
+            /** Reuse up to 64 column samples on this lease. Failed reads never enter the cache. */
+            const sample=async (table:string,column:string)=>{
+                const name=this.quoteIdentifier(column);
+                const sql=`SELECT DISTINCT ${name} FROM ${this.quoteIdentifier(table)} WHERE ${name} IS NOT NULL LIMIT ${sampleSize}`;
+                const cached=samples.get(sql);
+                if(cached)return cached;
+                const result=await connection.execute(sql);
+                const values=new Set<unknown>(result.rows.map((row:unknown[])=>row[0]));
+                if(samples.size>=64)samples.delete(samples.keys().next().value!);
+                samples.set(sql,values);
+                return values;
+            };
+            const sourceValues=await sample(sourceTable,sourceColumn);
+            const targetValues=await sample(targetTable,targetColumn);
 
             if (sourceValues.size === 0 || targetValues.size === 0) {
                 return 0;

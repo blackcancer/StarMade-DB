@@ -9,6 +9,7 @@
  */
 
 import type { ModuleLogger } from '../core/modules/logging/Logger.js';
+import { rowId } from '../core/RowId.js';
 import { ValidationError } from '../core/errors.js';
 
 // =============================================================================
@@ -720,12 +721,30 @@ export abstract class BaseModel {
     // UTILITY METHODS
     // =============================================================================
 
+    /** Return the model's own columns with exact signed BIGINTs suitable for JSON. */
+    public toExactJSON(): Record<string, unknown> {
+        const record = this.getData();
+        for (const column of (this.constructor as typeof BaseModel).getSchema().columns) {
+            if (column.type === DataType.BIGINT && record[column.name] != null) {
+                record[column.name] = rowId(record[column.name]);
+            }
+        }
+        return record;
+    }
+
     /**
      * Convert model to JSON
      */
     public toJSON(): Record<string, any> {
         const result = { ...this.getData() };
-        
+        for(const column of (this.constructor as typeof BaseModel).getSchema().columns){
+            const value=result[column.name];
+            if(column.type==='BIGINT' && (typeof value==='bigint'||typeof value==='number')){
+                const exact=rowId(value);
+                if(typeof value==='bigint')result[column.name]=exact;
+            }
+        }
+
         // Include relationships in JSON if configured
         const relationMappings = (this.constructor as typeof BaseModel).getRelationMappings();
         for (const [relationName, relationDef] of Object.entries(relationMappings)) {

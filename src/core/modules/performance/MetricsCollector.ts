@@ -543,9 +543,13 @@ export class MetricsCollector implements BaseModule, ModuleEventEmitter<Performa
         this.metricsBuffer = [];
         this.currentMemoryUsage = 0;
 
-        // Process metrics into time-series buckets
+        // Finalize each affected series before notifying observers.
+        const affected = new Map<MetricBucket, MetricType>();
         for (const metric of metricsToProcess) {
-            this.addMetricToBuckets(metric);
+            this.addMetricToBuckets(metric, affected);
+        }
+        for (const [bucket, type] of affected) {
+            bucket.statistics = this.calculateBucketStatistics(bucket.metrics, type);
         }
 
         const duration = Date.now() - startTime;
@@ -566,23 +570,24 @@ export class MetricsCollector implements BaseModule, ModuleEventEmitter<Performa
      * Adds a metric to the appropriate time-series buckets.
      * @private
      * @param {PerformanceMetric} metric - The metric to add to buckets.
+     * @param affected Buckets awaiting aggregation at the end of this flush.
      */
-    private addMetricToBuckets(metric: PerformanceMetric): void {
+    private addMetricToBuckets(metric: PerformanceMetric, affected: Map<MetricBucket, MetricType>): void {
         const timestamp = metric.timestamp;
 
         // Add to minute buckets
         if (this.config?.aggregation.intervals.minute) {
-            this.addToBucket('minute', metric, this.getBucketKey('minute', timestamp));
+            this.addToBucket('minute', metric, this.getBucketKey('minute', timestamp), affected);
         }
 
         // Add to hour buckets
         if (this.config?.aggregation.intervals.hour) {
-            this.addToBucket('hour', metric, this.getBucketKey('hour', timestamp));
+            this.addToBucket('hour', metric, this.getBucketKey('hour', timestamp), affected);
         }
 
         // Add to day buckets
         if (this.config?.aggregation.intervals.day) {
-            this.addToBucket('day', metric, this.getBucketKey('day', timestamp));
+            this.addToBucket('day', metric, this.getBucketKey('day', timestamp), affected);
         }
     }
 
@@ -592,8 +597,9 @@ export class MetricsCollector implements BaseModule, ModuleEventEmitter<Performa
      * @param {string} interval - The bucket interval (minute, hour, day).
      * @param {PerformanceMetric} metric - The metric to add.
      * @param {string} bucketKey - The bucket key.
+     * @param affected Tracks each bucket and the last metric type inserted.
      */
-    private addToBucket(interval: string, metric: PerformanceMetric, bucketKey: string): void {
+    private addToBucket(interval: string, metric: PerformanceMetric, bucketKey: string, affected: Map<MetricBucket, MetricType>): void {
         const intervalBuckets = this.buckets.get(interval);
         if (!intervalBuckets) return;
 
@@ -604,7 +610,7 @@ export class MetricsCollector implements BaseModule, ModuleEventEmitter<Performa
         }
 
         bucket.metrics.push(metric);
-        bucket.statistics = this.calculateBucketStatistics(bucket.metrics, metric.type);
+        affected.set(bucket, metric.type);
     }
 
     /**

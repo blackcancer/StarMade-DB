@@ -4,7 +4,9 @@ import { cpSync, mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { decoderProvenance } from '../scripts/decoder-provenance.mjs';
 const root = resolve(process.argv[2] ?? '.');
+decoderProvenance(root);
 const { HSQLManager, QueryExecutor } = await import(pathToFileURL(join(root, 'dist/core/index.js')));
 const { EntitiesController } = await import(pathToFileURL(join(root, 'dist/tables/entities/EntitiesController.js')));
 const scratch = mkdtempSync('/tmp/starmade-db-compare.');
@@ -18,8 +20,9 @@ async function measure(operation, count, fn, check = () => {}) {
         check(value);
         if (i >= 0) times.push(ms);
     }
+    const samplesMs = times.slice();
     times.sort((a,b) => a-b);
-    console.log(JSON.stringify({ operation, count, p50: (times[Math.floor((count - 1) / 2)] + times[Math.ceil((count - 1) / 2)]) / 2,
+    console.log(JSON.stringify({ operation, count, samplesMs, p50: (times[Math.floor((count - 1) / 2)] + times[Math.ceil((count - 1) / 2)]) / 2,
         p95: times[Math.ceil(count * .95) - 1] }));
 }
 try {
@@ -90,6 +93,18 @@ try {
     await measure('allocate_100_ids', 5, index => Promise.all(
         Array.from({length: 100}, () => sequences.generateId(`perf-sequence-${index}`))),
         rows => assert.deepEqual(rows.map(row => row.id).sort((a,b) => a-b), Array.from({length: 100}, (_, index) => index)));
+    for (let index = -2; index < 5; index++) {
+        await sequences.initializeSequence(`perf-range-${index}`, {startValue: 0});
+    }
+    await measure('reserve_100_ids', 5,
+        index => sequences.generateBatchIds(`perf-range-${index}`, {count: 100, returnIds: true}),
+        result => assert.deepEqual(result.ids, Array.from({length: 100}, (_, i) => i)));
+    for (let index = -2; index < 5; index++) {
+        for (const prefix of ['perf-sequence-', 'perf-range-']) {
+            const status = await q('SELECT ID_GEN FROM ID_GEN_TABLE WHERE ID = ?', [prefix + index]);
+            assert.equal(String(status.rows[0][0]), '100');
+        }
+    }
     const schema = manager.getModule('schema-analyzer');
     await measure('schema_cold', 5, async () => { await schema.clearCache(); return schema.analyzeSchema(); },
         result => assert.ok(result.tables.some(table => table.name === 'ENTITIES')));

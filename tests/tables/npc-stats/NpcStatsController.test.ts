@@ -152,6 +152,19 @@ describe('NpcStatsController', function () {
         });
     });
 
+    it('serializes competing increments, including NULL, without touching another system',async()=>{
+        const key=makeKey(),other={...key,sysZ:-key.sysZ};
+        createdKeys.push(key,other);
+        await controller.create(makeData(key));
+        await controller.incrementEntitySpawns(other,7);
+        await manager.getModule<any>('TransactionManager').executeTransaction((tx:any)=>tx.execute(
+            'UPDATE NPC_STATS SET FLEET_SPAWNS=NULL, ENTITY_SPAWNS=NULL WHERE ID=? AND SYS_Z=?',[key.id,key.sysZ]));
+        await Promise.all([controller.incrementFleetSpawns(key),controller.incrementFleetSpawns(key)]);
+        expect((await controller.incrementEntitySpawns(key)).get('ENTITY_SPAWNS')).to.equal(1);
+        expect((await controller.findOne(key))!.get('FLEET_SPAWNS')).to.equal(2);
+        expect((await controller.findOne(other))!.get('ENTITY_SPAWNS')).to.equal(7);
+    });
+
     describe('incrementEntitySpawns()', () => {
         it('creates and increments', async () => {
             const key = makeKey();

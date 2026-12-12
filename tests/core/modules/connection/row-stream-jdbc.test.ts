@@ -29,6 +29,73 @@ describe('JDBC streaming and write batches', function () {
         rmSync(scratch, { recursive: true, force: true });
     });
 
+    it('resumes short byte-limited frames on buffered and streamed reads',async()=>{
+        const sql="SELECT X,CASE WHEN X=2 THEN REPEAT('t',600000) ELSE 'x' END AS PAYLOAD FROM UNNEST(SEQUENCE_ARRAY(1,5,1)) AS T(X)";
+        const buffered=await query.executeQuery(sql,{batchRows:true});
+        assert.deepEqual(buffered.rows.map(row=>row[0]),[1,2,3,4,5]);
+        const sizes=[];
+        for await(const part of query.executeStreamingQuery(sql,5))sizes.push(part.rows.length);
+        assert.deepEqual(sizes,[2,3]);
+    });
+
+    it('streams bound values in a cursor, supports early close and rejects aborted requests',async()=>{
+        const sql = 'SELECT X FROM UNNEST(SEQUENCE_ARRAY(1,5,1)) AS T(X) WHERE X > ? ORDER BY X';
+        const controller = new AbortController();
+        const cursor = query.executeStreamingQuery(sql,1,{parameters:[2],signal:controller.signal,requireCursor:true});
+        const page = await cursor.next();
+        assert.equal(page.value?.metadata.source,'cursor');
+        assert.deepEqual(page.value?.rows,[[3]]);
+        controller.abort();
+        await assert.rejects(()=>cursor.next(),{name:'AbortError'});
+        await assert.rejects(()=>query.executeStreamingQuery(sql,1,{parameters:[2],signal:controller.signal}).next(),{name:'AbortError'});
+        const again=query.executeStreamingQuery(sql,2,{parameters:[3]});
+        assert.deepEqual((await again.next()).value?.rows,[[4],[5]]);
+        await again.return();
+        assert.ok((await query.executeQuery('SELECT 1 FROM (VALUES(0)) AS T(X)')).rows.length);
+    });
+
+    for (const batchRows of [false, true]) {
+        it(`reads exact JDBC values independently of legacy coercions (blocks=${batchRows})`, async () => {
+            const executor: any = manager.getModule('parameterized-query');
+            const sql = "SELECT CAST(NULL AS BOOLEAN) B, CAST(NULL AS DOUBLE) D, CAST(NULL AS SMALLINT) H, " +
+                "CAST(NULL AS REAL) R, FALSE Z, CAST(0 AS DOUBLE) V, CAST(0 AS SMALLINT) W, " +
+                "CAST(12345678901234567.89 AS DECIMAL(20,2)) N, CAST(-2.5 AS NUMERIC(8,3)) M, " +
+                "CAST(NULL AS DECIMAL(8,2)) U, DATE '2026-01-03' DT, X'00FF' BIN, " +
+                "CAST('9223372036854775807' AS BIGINT) L FROM (VALUES(0)) AS T(X)";
+            const exact = await executor.execute(sql, [], { batchRows, exactValues: true });
+            assert.deepEqual(exact.rows, [[null, null, null, null, false, 0, 0, '12345678901234567.89',
+                '-2.500', null, '2026-01-03', new Int8Array([0, -1]), '9223372036854775807']]);
+            const legacy = await executor.execute(sql, [], { batchRows });
+            assert.deepEqual(legacy.rows[0].slice(0, 4), [false, 0, 0, 0]);
+        });
+    }
+
+    it('limits parameterized results and separates exact, legacy and streaming reads', async () => {
+        const sql = 'SELECT CAST(NULL AS BOOLEAN) AS B FROM ENTITIES LIMIT 3';
+        const executor: any = manager.getModule('parameterized-query');
+        assert.deepEqual((await executor.execute(sql, [], {maxRows: 1})).rows, [[false]]);
+        await assert.rejects(() => executor.execute(sql, [], {maxRows: -1}));
+        assert.deepEqual((await query.executeQuery(sql)).rows, [[false], [false], [false]]);
+        const exact = await query.executeQuery(sql, {batchRows:true, exactValues:true});
+        assert.deepEqual(exact.rows, [[null], [null], [null]]);
+        assert.equal((await query.executeQuery(sql)).metadata.fromCache, true);
+        const streamed: unknown[] = [];
+        for await (const batch of query.executeStreamingQuery(sql, 2, {exactValues:true})) streamed.push(...batch.rows);
+        assert.deepEqual(streamed, exact.rows);
+    });
+
+    it('isolates cached bytes, rows and columns from every caller', async () => {
+        const read = () => query.executeQuery("SELECT X'0102' AS BIN FROM ENTITIES LIMIT 1", {enableCaching:true});
+        for (const hit of [false, true, true]) {
+            const result = await read();
+            assert.equal(result.metadata?.fromCache, hit);
+            assert.equal(result.rows[0][0][0], 1);
+            assert.equal(result.columns[0].name, 'BIN');
+            result.rows[0][0][0] = 9;
+            result.columns[0].name = 'changed';
+        }
+    });
+
     it('matches JDBC coercions and aliases for full and partially consumed streams', async () => {
         const sql = "SELECT CAST(X AS INT) AS I, CAST(NULL AS INT) AS NI, CAST(X AS SMALLINT) AS H, TRUE AS B, " +
             "CAST(X AS REAL) AS F, CAST(X AS DOUBLE) AS D, CAST(4.5 AS DECIMAL(8,2)) AS N, " +
@@ -78,6 +145,11 @@ describe('JDBC streaming and write batches', function () {
         const rows: unknown[][] = [];
         for await (const batch of query.executeStreamingQuery(sql, 10)) rows.push(...batch.rows);
         assert.deepEqual(rows, expected.rows);
+        const exact = await query.executeQuery(sql,{batchRows:true,exactValues:true,enableCaching:false});
+        assert.deepEqual(exact.rows,[[1,2]]);
+        for await (const batch of query.executeStreamingQuery(sql,10,{exactValues:true})) {
+            assert.deepEqual(batch.rows,[[1,2]]);
+        }
         const noRows = query.executeStreamingQuery('SELECT ID FROM ENTITIES WHERE ID IS NULL');
         assert.equal((await noRows.next()).done, true);
     });

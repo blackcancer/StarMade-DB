@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Trade Nodes Controller
  *
@@ -190,7 +191,7 @@ export class TradeNodesController extends BaseController<TradeNodesModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `TRADE_NODES:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `TRADE_NODES:find-all:${JSON.stringify(options)}:${scope(this.manager).version('TRADE_NODES')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

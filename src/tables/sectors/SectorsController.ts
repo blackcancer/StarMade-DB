@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Sectors Controller
  * 
@@ -567,7 +568,7 @@ export class SectorsController extends BaseController<SectorsModel> {
         }
 
         // Build cache key
-        const cacheKey = `sectors:search:${JSON.stringify(options)}`;
+        const cacheKey = `sectors:search:${JSON.stringify(options)}:${scope(this.manager).version('SECTORS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching && !queryOptions.skipCache) {
@@ -645,7 +646,7 @@ export class SectorsController extends BaseController<SectorsModel> {
         const params = [x, y, z];
 
         // Build cache key
-        const cacheKey = `sectors:by-coords:${x},${y},${z}`;
+        const cacheKey = `sectors:by-coords:${x},${y},${z}:${scope(this.manager).version('SECTORS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching) {

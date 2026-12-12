@@ -59,6 +59,8 @@ export interface ConnectionConfiguration {
     autoCommit?: boolean;
     /** Maximum concurrent connections */
     maxConcurrentConnections?: number;
+    /** Reserve and reuse a single connection instead of legacy direct checkout at limit one. */
+    poolSingleConnection?: boolean;
 }
 
 /**
@@ -283,6 +285,9 @@ export class HSQLManager {
      */
     private state: ManagerState = ManagerState.UNINITIALIZED;
 
+    /** Elapsed milliseconds in successful initialization phases, with pool setup included in modules. */
+    public readonly startupTimings = {worldMs:0, modulesMs:0, connectionMs:0};
+
     /**
      * @private
      * @readonly
@@ -483,10 +488,14 @@ export class HSQLManager {
 
         try {
             // Validate world exists
+            const worldStart = performance.now();
             await this.validateWorld();
+            this.startupTimings.worldMs = performance.now() - worldStart;
             
             // Initialize modules based on configuration
+            const moduleStart = performance.now();
             await this.initializeModules();
+            this.startupTimings.modulesMs = performance.now() - moduleStart;
             
             this.state = ManagerState.READY;
             this.logger.info('HSQLManager initialized successfully', {
@@ -589,7 +598,9 @@ export class HSQLManager {
                 const { ConnectionManager } = await importModule<typeof import('./modules/connection/ConnectionManager.js')>('./connection/ConnectionManager.js');
                 const connectionManager = new ConnectionManager();
                 
+                const connectionStart = performance.now();
                 await connectionManager.initialize(this);
+                this.startupTimings.connectionMs = performance.now() - connectionStart;
                 this.registerModule(connectionManager);
                 
                 this.logger.info('ConnectionManager initialized successfully', {

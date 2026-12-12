@@ -104,3 +104,9 @@ export function compareColumns(table: TableName, live: readonly LiveColumn[]): C
     for (const column of actualByName.values()) differences.push({ column: column.name, property: 'extra', actual: column.type });
     return differences;
 }
+
+/** Complete primary key inferred from the model registry, including composite keys. */
+export type TableKey<T extends TableName> = import('./TableRows.js').TableKeys[T];
+
+/** Nonempty column tuple for a reusable named projection. */
+export type Projection<T extends TableName> = readonly [TableColumn<T>, ...TableColumn<T>[]];

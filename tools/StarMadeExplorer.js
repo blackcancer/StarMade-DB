@@ -35,7 +35,7 @@
  * ```
  */
 
-import { HSQLManager } from '../dist/core/HSQLManager.js';
+import { HSQLManager, getAllTableNames } from 'starmade-db';
 import { existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -207,13 +207,11 @@ class StarMadeExplorerV2 {
             const tableCount = await this.schemaAnalyzer.getTableCount();
             console.log(`   Found ${tableCount} tables in database`);
 
+            const modeled = getAllTableNames().length;
             if (tableCount === 0) {
-                console.log('   WARNING: Database appears to be empty or has connectivity issues');
-                this.isDatabaseCorrupted = true;
-            } else if (tableCount !== 16) {
-                console.log(`   WARNING: Expected 16 StarMade tables, found ${tableCount}`);
-                console.log('   This may indicate database corruption or incomplete data');
-                this.isDatabaseCorrupted = true;
+                throw new Error('No visible PUBLIC tables; check the world and database permissions');
+            } else if (tableCount !== modeled) {
+                console.log(`   Schema notice: ${tableCount} visible tables; SDK models ${modeled}. Check schema differences.`);
             } else {
                 console.log('   Database connectivity test passed');
             }

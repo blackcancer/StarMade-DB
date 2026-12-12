@@ -16,6 +16,18 @@ export interface PopulatedBinaryCell {
 /** Snapshot of one SQL cell. A SQL NULL has neither a byte revision nor a decode result. */
 export type BinaryCell = PopulatedBinaryCell | { readonly bytes: null; readonly revision: null; readonly inspection: null };
 
+/** Result shape for each batch projection. */
+export interface BinaryModes {
+    /** Server-side byte count. */
+    metadata: {size:number|null};
+    /** Detached bytes without hashing or decoding. */
+    bytes: {bytes:Buffer|null};
+    /** Digest without decoding. */
+    revision: {revision:string|null};
+    /** Editable, decoded snapshot. */
+    full: BinaryCell;
+}
+
 /** Candidate binary edit bound to the exact cell revision read during preparation. */
 export interface PreparedBinaryEdit {
     /** Field being edited. */
@@ -26,6 +38,8 @@ export interface PreparedBinaryEdit {
     readonly before: BinaryCell;
     /** Candidate cell preview. */
     readonly after: PopulatedBinaryCell;
+    /** Review data without the stored bytes. */
+    readonly description: {profile:DatabaseProfile;expectedRevision:string|null;sizeDelta:number;recovery:string};
     /** Execute a conditional update and throw ConflictError if the cell has changed or disappeared. */
     apply(): Promise<void>;
 }

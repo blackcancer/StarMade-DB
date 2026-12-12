@@ -8,6 +8,9 @@
  * @version 1.0.0
  */
 
+import {snapshotLookup} from '../sdk/SnapshotLookup.js';
+import {scope,checkPolicy,type ReadPolicy} from '../core/CacheScope.js';
+import { rowId } from '../core/RowId.js';
 import {
     ModuleNotInitializedError,
     QueryExecutionError,
@@ -233,6 +236,22 @@ export abstract class BaseController<TModel extends BaseModel> {
         this.initialized = true;
     }
 
+    /** Create a policy-aware lookup returning detached row data and its age. */
+    public lookupById(policy:ReadPolicy,capacity=256){
+        this.ensureInitialized();
+        checkPolicy(policy,!!this.manager.getConfiguration().connection.readOnly);
+        const {tableName,primaryKey,columns}=this.ModelClass.getSchema();
+        if(primaryKey.length!==1||!columns.some(c=>c.name===primaryKey[0]&&['BIGINT','INTEGER','SMALLINT','TINYINT'].includes(c.type)))throw new ValidationError('key',primaryKey,'Expected one integer key');
+        const lookup=snapshotLookup(async id=>(await this.findById(id,{skipCache:true}))?.getData()??null,
+            ()=>!this.initialized,capacity,()=>scope(this.manager).version(tableName),policy==='snapshot');
+        return {...lookup,get:(id:string|number|bigint,signal?:AbortSignal)=>lookup.get(id,{signal,fresh:policy==='fresh'})};
+    }
+
+    /** Invalidate this handle when its owning SDK scope closes. */
+    public detach(): void {
+        this.initialized = false;
+    }
+
     /**
      * Ensure controller is initialized
      */
@@ -260,7 +279,11 @@ export abstract class BaseController<TModel extends BaseModel> {
         const tableName = schema.tableName;
 
         // Build cache key
-        const cacheKey = `${tableName}:by-id:${JSON.stringify(id)}`;
+        if(pkColumns.length===1 && schema.columns.some(c=>c.name===pkColumns[0]&&c.type==='BIGINT')){
+            if(typeof id==='bigint'||typeof id==='number'||typeof id==='string'&&/^-?\d+$/.test(id))id=rowId(id);
+        }
+        const serialized=JSON.stringify(id,(_name,value)=>typeof value==='bigint'?rowId(value):value);
+        const cacheKey = `${tableName}:by-id:${serialized}:${scope(this.manager).version(tableName)}`;
 
         // Try cache first
         if (!options.skipCache && this.cacheManager && this.config.enableCaching) {
@@ -289,7 +312,14 @@ export abstract class BaseController<TModel extends BaseModel> {
                 throw new ValidationError('id', id, 'Composite primary key requires object with all key fields');
             }
             whereClause = pkColumns.map((col: string) => `${col} = ?`).join(' AND ');
-            params = pkColumns.map((col: string) => id[col]);
+            params = pkColumns.map((col: string) => {
+                const value=id[col];
+                if(schema.columns.some(c=>c.name===col&&c.type==='BIGINT')){
+                    if(typeof value==='bigint')return rowId(value);
+                    if(typeof value==='number')rowId(value);
+                }
+                return value;
+            });
         }
 
         const sql = `SELECT * FROM ${tableName} WHERE ${whereClause}`;
@@ -336,13 +366,7 @@ export abstract class BaseController<TModel extends BaseModel> {
         if (primaryKey.length !== 1) {
             throw new ValidationError('primaryKey', primaryKey, 'Grouped lookup requires one primary key column');
         }
-        const keys = ids.map(id => {
-            if ((typeof id === 'number' && Number.isSafeInteger(id)) ||
-                typeof id === 'bigint' || (typeof id === 'string' && /^-?\d+$/.test(id))) {
-                return BigInt(id).toString();
-            }
-            throw new ValidationError('id', id, 'Grouped lookup requires exact integer identifiers');
-        });
+        const keys = ids.map(rowId);
         if (keys.length === 0) return [];
 
         const distinct = [...new Set(keys)];
@@ -406,7 +430,7 @@ export abstract class BaseController<TModel extends BaseModel> {
         this.validateQueryOptions(options);
 
         // Build cache key
-        const cacheKey = `${tableName}:find-many:${JSON.stringify(options)}`;
+        const cacheKey = `${tableName}:find-many:${JSON.stringify(options)}:${scope(this.manager).version(tableName)}`;
 
         // Try cache first
         if (!skipCache && this.cacheManager && this.config.enableCaching) {

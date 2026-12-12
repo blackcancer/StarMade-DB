@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Effects Controller
  * 
@@ -464,7 +465,7 @@ export class EffectsController extends BaseController<EffectsModel> {
         }
 
         // Build cache key
-        const cacheKey = `effects:search:${JSON.stringify(options)}`;
+        const cacheKey = `effects:search:${JSON.stringify(options)}:${scope(this.manager).version('EFFECTS')}`;
 
         // Try cache first
         if (this.cacheManager && this.config.enableCaching && !queryOptions.skipCache) {

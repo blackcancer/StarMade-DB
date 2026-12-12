@@ -10,10 +10,15 @@ import { StarMadeDB } from './StarMadeDB.js';
 
 /** Independent test-world schema. No game data is used. */
 const ddl = [
-    'CREATE MEMORY TABLE PLAYERS (ID BIGINT PRIMARY KEY, NAME VARCHAR(512) NOT NULL, STARMADE_NAME VARCHAR(512) NOT NULL, FACTION INTEGER NOT NULL, PERMISSION BIGINT NOT NULL)',
-    'CREATE MEMORY TABLE ENTITIES (ID BIGINT PRIMARY KEY, UID VARCHAR(128) NOT NULL, X INTEGER NOT NULL, Y INTEGER NOT NULL, Z INTEGER NOT NULL, TYPE TINYINT NOT NULL, NAME VARCHAR(64), FACTION INTEGER)',
-    'CREATE MEMORY TABLE FLEETS (ID BIGINT PRIMARY KEY, FLAGSHIP_ID BIGINT NOT NULL REFERENCES ENTITIES(ID), NAME VARCHAR(128), OWNER VARCHAR(128), COMMAND VARBINARY(1024), SAVED_REMOTES VARBINARY(1024), COMBINED_TARGETING BOOLEAN, MESSAGE_LOG VARCHAR(4096))',
-    'CREATE MEMORY TABLE FLEET_MEMBERS (ID BIGINT PRIMARY KEY, FLEET_ID BIGINT NOT NULL REFERENCES FLEETS(ID), ENTITY_ID BIGINT NOT NULL REFERENCES ENTITIES(ID), LIST_INDEX INTEGER NOT NULL, DOCKED_TO BIGINT NOT NULL, FACTION INTEGER NOT NULL, CARGO_CAPACITY DOUBLE DEFAULT 0 NOT NULL, UNIQUE(FLEET_ID, ENTITY_ID))'
+    'CREATE MEMORY TABLE CUSTOM_EXTENSION (ID INTEGER)',
+    'CREATE MEMORY TABLE SECTORS (ID BIGINT NOT NULL PRIMARY KEY, X INTEGER, Y INTEGER, Z INTEGER, TYPE INTEGER, NAME VARCHAR(128), PROTECTION INTEGER)',
+    'CREATE MEMORY TABLE VISIBILITY (ID BIGINT, X INTEGER, Y INTEGER, Z INTEGER, TIMESTAMP BIGINT, PRIMARY KEY(ID,X,Y,Z))',
+    'CREATE MEMORY TABLE NPC_STATS (ID INTEGER, SYS_X INTEGER, SYS_Y INTEGER, SYS_Z INTEGER, FLEET_SPAWNS INTEGER, ENTITY_SPAWNS INTEGER, PRIMARY KEY(ID,SYS_X,SYS_Y,SYS_Z))',
+    'CREATE MEMORY TABLE ID_GEN_TABLE (ID VARCHAR(128) PRIMARY KEY, ID_GEN BIGINT NOT NULL)',
+    'CREATE MEMORY TABLE PLAYERS (ID BIGINT NOT NULL PRIMARY KEY, NAME VARCHAR(512) NOT NULL, STARMADE_NAME VARCHAR(512) NOT NULL, FACTION INTEGER NOT NULL, PERMISSION BIGINT NOT NULL)',
+    'CREATE MEMORY TABLE ENTITIES (ID BIGINT NOT NULL PRIMARY KEY, UID VARCHAR(128) NOT NULL, X INTEGER NOT NULL, Y INTEGER NOT NULL, Z INTEGER NOT NULL, TYPE TINYINT NOT NULL, NAME VARCHAR(64), FACTION INTEGER)',
+    'CREATE MEMORY TABLE FLEETS (ID BIGINT NOT NULL PRIMARY KEY, FLAGSHIP_ID BIGINT NOT NULL REFERENCES ENTITIES(ID), NAME VARCHAR(128), OWNER VARCHAR(128), COMMAND VARBINARY(1024), SAVED_REMOTES VARBINARY(1024), COMBINED_TARGETING BOOLEAN, MESSAGE_LOG VARCHAR(4096))',
+    'CREATE MEMORY TABLE FLEET_MEMBERS (ID BIGINT NOT NULL PRIMARY KEY, FLEET_ID BIGINT NOT NULL REFERENCES FLEETS(ID), ENTITY_ID BIGINT NOT NULL REFERENCES ENTITIES(ID), LIST_INDEX INTEGER NOT NULL, DOCKED_TO BIGINT NOT NULL, FACTION INTEGER NOT NULL, CARGO_CAPACITY DOUBLE DEFAULT 0 NOT NULL, UNIQUE(FLEET_ID, ENTITY_ID))'
 ];
 
 /** Stable identifiers in the synthetic fleet fixture. */
@@ -36,6 +41,8 @@ export interface TestWorld {
     config: HSQLManagerConfiguration;
     /** Seed one fleet scenario with stable, caller-selectable identifiers. */
     seedFleet(ids?: Partial<FleetFixture>): Promise<FleetFixture>;
+    /** Seed malformed binary cells, large identifiers, a trade station and composite observations. */
+    seedDiagnostics():Promise<FleetFixture>;
     /** Remove this directory after all callers have closed their managers. */
     close(): Promise<void>;
 }
@@ -62,7 +69,7 @@ export async function createTestWorld(): Promise<TestWorld> {
             });
             for (const statement of ddl) await connection.execute(statement);
         } finally { await factory.destroy(); }
-        return { config, close, seedFleet: ids => seedFleet(config, ids) };
+        return { config, close, seedFleet: ids => seedFleet(config, ids),seedDiagnostics:()=>seedDiagnostics(config) };
     } catch (error) {
         await close();
         throw error;
@@ -85,6 +92,23 @@ async function seedFleet(config: HSQLManagerConfiguration, overrides: Partial<Fl
                 await tx.execute('INSERT INTO FLEET_MEMBERS (ID, FLEET_ID, ENTITY_ID, LIST_INDEX, DOCKED_TO, FACTION) VALUES (?, ?, ?, ?, ?, ?)',
                     [entity, ids.fleet, entity, index, '-1', ids.faction]);
             }
+        });
+    });
+    return ids;
+}
+
+/** Install a deterministic review scenario in a fresh disposable world. */
+async function seedDiagnostics(config:HSQLManagerConfiguration) {
+    const ids=await seedFleet(config);
+    await StarMadeDB.withDatabase({...config,connection:{readOnly:false}},async db=>{
+        await db.manager.getModule<TransactionManager>('TransactionManager')!.executeTransaction(async tx=>{
+            await tx.execute('CREATE MEMORY TABLE TRADE_NODES(ID BIGINT PRIMARY KEY,SEC_X INT,SEC_Y INT,SEC_Z INT,STATION_NAME VARCHAR(64),FACTION INT,VOLUME DOUBLE,CAPACITY DOUBLE,CREDITS BIGINT,ITEMS VARBINARY(1024))',[]);
+            await tx.execute('INSERT INTO TRADE_NODES VALUES (1,0,0,0,?,17,1,2,?,?)',['Fixture Market',ids.escort,Buffer.of(255)]);
+            await tx.execute('UPDATE FLEETS SET COMMAND=? WHERE ID=?',[Buffer.of(255),ids.fleet]);
+        });
+        await db.atomic(async tx=>{
+            await tx.observe(ids.player,[{x:1,y:0,z:0},{x:2,y:0,z:0}],10);
+            await tx.observe(ids.player,[{x:3,y:0,z:0}],20);
         });
     });
     return ids;

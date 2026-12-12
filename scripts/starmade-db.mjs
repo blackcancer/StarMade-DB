@@ -3,7 +3,7 @@ import { doctor } from '../dist/sdk/Doctor.js';
 
 const args = process.argv.slice(2);
 let status;
-if (args[0] === 'doctor' && args[1] && args[2]) {
+if (args[0] === 'doctor' && args.length === 3 && args.slice(1).every(arg => arg && !arg.startsWith('--'))) {
     const checks = await doctor(args[1], args[2]);
     console.log(JSON.stringify(checks, null, 2));
     status = checks.some(check => check.required && !check.ok) ? 1 : 0;

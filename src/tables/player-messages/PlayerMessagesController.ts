@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Player Messages Controller
  *
@@ -173,7 +174,7 @@ export class PlayerMessagesController extends BaseController<PlayerMessagesModel
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `PLAYER_MESSAGES:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `PLAYER_MESSAGES:find-all:${JSON.stringify(options)}:${scope(this.manager).version('PLAYER_MESSAGES')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

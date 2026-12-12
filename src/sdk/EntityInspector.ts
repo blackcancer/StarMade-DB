@@ -1,5 +1,6 @@
 /** @fileoverview Pair an entity row with an explicitly chosen Decoder document. */
 import {
+    captureGeometry, diffGeometry, streamGeometry, type GeometryOptions, type GeometryRevision, type GeometryUpdate,
     DecodeError, decodeDiagnostic, inspectBlueprint, openDocument, planBlockIdRemap, readSmd3SegmentAt, tryOpenDocument,
     validateBlueprintReferences, walkTags, TagDocument, type BlockIdResolution, type BlockIdTable, type BlueprintManifest,
     type BlueprintManifestOptions, type BlueprintReferenceIssue, type OpenDocumentOptions, type OpenedDocument,
@@ -59,9 +60,25 @@ export interface EntitySmd3SlotResource {
     readonly options?: Smd3StreamOptions;
 }
 
+/** Capture a complete Decoder 2.5 geometry revision and synchronize it with a receiver. */
+export interface EntityGeometryResource {
+    /** Select complete grid inspection. */
+    readonly kind: 'geometry';
+    /** Blueprint folder, archive or standalone region path. */
+    readonly source: string;
+    /** Source identifier including interpretation options. */
+    readonly scope: string;
+    /** Prior immutable revision, if still available. */
+    readonly previous?: GeometryRevision;
+    /** Receiver revision token; mismatches request a full update. */
+    readonly receiverId?: string;
+    /** Caller-owned worker pool, cache, cancellation and decoding limits. */
+    readonly options?: GeometryOptions;
+}
+
 /** Resource selected independently of the SQL row. */
 export type EntityResource = EntityDocumentResource | EntityBlueprintManifestResource |
-    EntityBlueprintCheckResource | EntitySmd3SlotResource;
+    EntityBlueprintCheckResource | EntitySmd3SlotResource | EntityGeometryResource;
 
 /** Blueprint document with explicit cross-resource and optional translation previews. */
 export interface BlueprintCheck {
@@ -78,6 +95,7 @@ export type EntityResourceInspection =
     | { readonly ok: true; readonly kind: 'document'; readonly value: OpenedDocument; readonly tags?: readonly TagPathEntry[] }
     | { readonly ok: true; readonly kind: 'blueprint-manifest'; readonly value: BlueprintManifest }
     | { readonly ok: true; readonly kind: 'blueprint-check'; readonly value: BlueprintCheck }
+    | { readonly ok: true; readonly kind: 'geometry'; readonly value: GeometryRevision; readonly update: GeometryUpdate }
     | { readonly ok: true; readonly kind: 'smd3-slot'; readonly value: Smd3StreamSegment | null }
     | { readonly ok: false; readonly diagnostic: SDKDecodeDiagnostic };
 
@@ -121,12 +139,17 @@ export async function inspectEntityResource(resource: EntityResource): Promise<E
                 return { ok: true, kind: resource.kind, value: await inspectBlueprint(resource.source, resource.options) };
             case 'blueprint-check':
                 return { ok: true, kind: resource.kind, value: checkBlueprint(resource) };
+            case 'geometry': {
+                const value = await captureGeometry(resource.scope, streamGeometry(resource.source, resource.options));
+                const update = diffGeometry(resource.previous ?? null, value, resource.receiverId);
+                return { ok: true, kind: resource.kind, value, update };
+            }
             case 'smd3-slot':
                 return { ok: true, kind: resource.kind, value: await readSmd3SegmentAt(resource.source, resource.slot, resource.options) };
             default: return inspectDocument(resource);
         }
     } catch (error) {
-        if (resource.kind === 'smd3-slot') resource.options?.signal?.throwIfAborted();
+        if (resource.kind === 'smd3-slot' || resource.kind === 'geometry') resource.options?.signal?.throwIfAborted();
         return { ok: false, diagnostic: diagnosticLocation(decodeDiagnostic(error, {}, 'E_IO')) };
     }
 }

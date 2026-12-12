@@ -13,7 +13,11 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.12.0', '24']
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -22,12 +26,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: blackcancer/StarMade-Decoder
-          ref: 1b9b8f0f818ada459d53c28388bd1f6ba7789957 # v2.3.0
+          ref: 969aff69732b0b1c003b2ed5ce828e12cc772989 # v2.5.0
           path: StarMade-Decoder
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -44,14 +48,25 @@ jobs:
           printf '05d9db29e690dc84d4d359690a55eddd7cbbcc245334bccc9cc0d380e969f837  %s\n' "$driver" | sha256sum --check
           printf 'HSQLDB_JAR=%s\n' "$driver" >> "$GITHUB_ENV"
           printf 'LD_LIBRARY_PATH=%s/lib/server:%s/lib\n' "$JAVA_HOME" "$JAVA_HOME" >> "$GITHUB_ENV"
-      - name: Build Decoder 2.3.0
+      - name: Build Decoder 2.5.0
         working-directory: StarMade-Decoder
         run: |
           npm ci --no-audit
           npm run build
       - name: Install StarMade-DB
         working-directory: StarMade-DB
-        run: npm ci --no-audit
+        run: npm ci --engine-strict --no-audit
+      - name: Audit the locked dependencies
+        working-directory: StarMade-DB
+        run: |
+          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=high
+      - name: Verify installed Decoder revision
+        working-directory: StarMade-DB
+        run: node scripts/decoder-provenance.mjs
+      - name: Check the SDK opportunity inventory
+        working-directory: StarMade-DB
+        run: node scripts/check-inventory.mjs
       - name: Check public TypeScript contracts
         working-directory: StarMade-DB
         run: npx --no-install tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck tests/sdk/types.contract.ts
@@ -61,14 +76,25 @@ jobs:
       - name: Verify documentation and npm package contents
         working-directory: StarMade-DB
         run: |
+          node scripts/generate-sdk-types.mjs
           npm run docs:build
           git diff --exit-code
           npm pack --dry-run --json > "$RUNNER_TEMP/starmade-db-pack.json"
           node scripts/check-distribution.mjs "$RUNNER_TEMP/starmade-db-pack.json"
+      - name: Check packaged SDK consumers
+        working-directory: StarMade-DB
+        run: |
+          node scripts/check-cli.mjs
+          node scripts/check-consumer.mjs
+      - name: Install bundled candidate offline in both consumer layouts
+        working-directory: StarMade-DB
+        run: |
+          set -o pipefail
+          node scripts/check-bundled.mjs | tee coverage/installed-sdk.jsonl
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: starmade-db-coverage
+          name: starmade-db-coverage-${{ matrix.node }}
           path: |
             StarMade-DB/coverage/
             !StarMade-DB/coverage/tmp/**

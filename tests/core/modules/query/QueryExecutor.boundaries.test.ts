@@ -120,3 +120,103 @@ describe('Query executor boundaries',()=>{
     });
 
 });
+
+describe('Strict cursor requests',()=>{
+    it('reports fallback and rejects it on demand',async()=>{
+        const q=executor();
+        const run=sinon.stub().resolves(result([[1]]));
+        q.connectionManager.getConnection=async()=>({execute:run});
+        await rejected(()=>q.executeStreamingQuery('SELECT 1',1,{requireCursor:true}).next(),ConfigurationError);
+        expect(run.called).to.equal(false);
+        for await(const page of q.executeStreamingQuery('SELECT ?',1,{parameters:[1]})){
+            expect(page.metadata.source).to.equal('materialized');
+            expect(page.rows).to.deep.equal([[1]]);
+        }
+        expect(run.firstCall.args[1]).to.deep.equal([1]);
+        await q.destroy();
+    });
+});
+
+describe('Bounded cache and query history',()=>{
+    it('uses recency, binary byte lengths, all rows and stable read policies',async()=>{
+        const q=executor();
+        expect(q.estimateResultSize(result([[new Int8Array([-1,0])],['abc']]))).to.equal(1008);
+        expect(q.estimateResultSize(result([[new Map([['a','bc']])]]))).to.be.at.least(1006);
+        for(const sql of ['SELECT RAND ( )','SELECT CURRENT_USER','SELECT NEXT VALUE FOR S','SELECT SESSION_ID()',
+            'SELECT 1 FOR UPDATE','SELECT LOCALTIME','SELECT IDENTITY()','SELECT UUID ( )']) expect(q.canCacheQuery(sql),sql).to.equal(false);
+        q.config.maxCacheSize=3000;
+        for (const id of ['A','B']) q.cacheResult('SELECT 1',id,result([[1]]),10000);
+        q.getCachedResult('SELECT 1','A');
+        q.cacheResult('SELECT 1','C',result([[1]]),10000);
+        expect([...q.queryCache.keys()]).to.deep.equal(['A','C']);
+        q.cacheResult('SELECT 1','A',result([[1]]),10000);
+        expect([...q.queryCache.keys()]).to.deep.equal(['C','A']);
+        for(let i=0;i<1000;i++) q.queryTracking.set(String(i),{executionCount:1,totalTime:1,errorCount:0});
+        q.updateQueryStats('SELECT 0','0',1,false);
+        q.updateQueryStats('SELECT 1000','1000',1,false);
+        expect(q.queryTracking.size).to.equal(1000);
+        expect(q.queryTracking.has('1')).to.equal(false);
+        expect(q.queryTracking.has('0')).to.equal(true);
+        await q.destroy();
+    });
+});
+
+describe('Stream lifecycle budgets',()=>{
+    it('applies the same deadline to admission and consumer pauses',async()=>{
+        const q=executor();
+        for(const deadlineMs of [0,1.1,2147483648])await rejected(()=>q.executeStreamingQuery('SELECT 1',1,{deadlineMs}).next(),ConfigurationError);
+        const controller=new AbortController();
+        const iterator=q.executeStreamingQuery('SELECT 1',1,{deadlineMs:25,signal:controller.signal});
+        expect((await iterator.next()).value.rows).to.deep.equal([[1]]);
+        await new Promise(resolve=>setTimeout(resolve,35));
+        const error:any=await rejected(()=>iterator.next(),DOMException);
+        expect(error.name).to.equal('TimeoutError');
+        let observed=false;
+        q.connectionManager.getConnection=async({signal}:any)=>{
+            await new Promise(resolve=>setTimeout(resolve,30));
+            observed=signal.aborted;
+            return {execute:async()=>result()};
+        };
+        await rejected(()=>q.executeStreamingQuery('SELECT 1',1,{deadlineMs:10}).next(),DOMException);
+        expect(observed).to.equal(true);
+        await q.destroy();
+    });
+});
+
+describe('Conservative SQL result caching',()=>{
+    it('isolates caller-approved functions and explains misses without values',async()=>{
+        const q=executor();
+        const sql="SELECT NORMALIZE_NAME('secret')";
+        try{
+            for(const text of ['SELECT CURRENT SCHEMA','SELECT NEXT /*a*/ VALUE FOR S','SELECT X --x','SELECT "Func"()','SELECT 1;SELECT 2','SELECT SESSION_USER'])
+                expect(q.canCacheQuery(text,['SESSION_USER'])).to.equal(false);
+            for(let i=0;i<2;i++)expect((await q.executeQuery(sql,{cacheFunctions:['NORMALIZE_NAME']})).metadata.fromCache).to.equal(i===1);
+            expect((await q.executeQuery(sql)).metadata.fromCache).to.equal(false);
+            expect(q.cacheDecisions()).to.include({hits:1,misses:1,admitted:1,bypasses:1,resident:1});
+            expect(JSON.stringify(q.cacheDecisions())).not.to.include('secret');
+            q.clearCache();
+            expect(q.cacheDecisions()).to.include({invalidations:1,resident:0,bytes:0});
+        }finally{await q.destroy();}
+    });
+});
+
+it('rejects a synchronously delayed page before the event loop delivers the timer',async()=>{
+    const q=executor();
+    q.connectionManager.getConnection=async()=>({async *stream(){
+        const end=performance.now()+12;
+        while(performance.now()<end){ /* simulate blocking row conversion */ }
+        yield result();
+    }});
+    const error:any=await rejected(()=>q.executeStreamingQuery('SELECT 1',1,{deadlineMs:5}).next(),DOMException);
+    expect(error.name).to.equal('TimeoutError');
+    await q.destroy();
+});
+
+it('retains a cursor failure when the stream is still within its deadline',async()=>{
+    const q=executor();
+    const failure=new ConfigurationError('mapping');
+    q.connectionManager.getConnection=async()=>({async *stream(){throw failure;}});
+    const cause=await rejected(()=>q.executeStreamingQuery('SELECT 1',1,{deadlineMs:5000}).next(),ConfigurationError);
+    expect(cause).to.equal(failure);
+    await q.destroy();
+});

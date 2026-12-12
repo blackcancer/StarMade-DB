@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview NPC Stats Controller
  *
@@ -18,6 +19,8 @@ import {
     type BulkOperationResult,
     type BaseControllerConfig
 } from '../BaseController.js';
+import {incrementNPC} from '../../core/NpcIncrement.js';
+import type {TransactionManager} from '../../core/modules/transactions/TransactionManager.js';
 import { NPCStatsModel } from './NpcStatsModel.js';
 import {
     ValidationError,
@@ -181,7 +184,7 @@ export class NpcStatsController extends BaseController<NPCStatsModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `NPC_STATS:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `NPC_STATS:find-all:${JSON.stringify(options)}:${scope(this.manager).version('NPC_STATS')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);
@@ -354,22 +357,7 @@ export class NpcStatsController extends BaseController<NPCStatsModel> {
      * @throws {ErrorFactory} If the query fails
      */
     public async incrementFleetSpawns(key: NpcStatsKey, count: number = 1): Promise<NPCStatsModel> {
-        this.ensureInitialized();
-
-        const existing = await this.findOne(key);
-        if (existing) {
-            const currentCount = (existing.get('FLEET_SPAWNS') as number) ?? 0;
-            return this.update(key, { FLEET_SPAWNS: currentCount + count }, { allowDecrement: true });
-        }
-
-        return this.create({
-            ID: key.id,
-            SYS_X: key.sysX,
-            SYS_Y: key.sysY,
-            SYS_Z: key.sysZ,
-            FLEET_SPAWNS: count,
-            ENTITY_SPAWNS: 0
-        });
+        return this.increment(key, 'FLEET_SPAWNS', count);
     }
 
     /**
@@ -380,22 +368,24 @@ export class NpcStatsController extends BaseController<NPCStatsModel> {
      * @throws {ErrorFactory} If the query fails
      */
     public async incrementEntitySpawns(key: NpcStatsKey, count: number = 1): Promise<NPCStatsModel> {
+        return this.increment(key, 'ENTITY_SPAWNS', count);
+    }
+
+    /** Update and read on one physical connection before releasing the write lock. */
+    private async increment(key:NpcStatsKey,counter:'FLEET_SPAWNS'|'ENTITY_SPAWNS',count:number) {
         this.ensureInitialized();
-
-        const existing = await this.findOne(key);
-        if (existing) {
-            const currentCount = (existing.get('ENTITY_SPAWNS') as number) ?? 0;
-            return this.update(key, { ENTITY_SPAWNS: currentCount + count }, { allowDecrement: true });
-        }
-
-        return this.create({
-            ID: key.id,
-            SYS_X: key.sysX,
-            SYS_Y: key.sysY,
-            SYS_Z: key.sysZ,
-            FLEET_SPAWNS: 0,
-            ENTITY_SPAWNS: count
-        });
+        const pk = {ID:key.id,SYS_X:key.sysX,SYS_Y:key.sysY,SYS_Z:key.sysZ};
+        const manager = this.manager.getModule<TransactionManager>('TransactionManager')!;
+        const record = await manager.executeTransaction(async tx=>{
+            await incrementNPC(tx,pk,counter,count);
+            const result = await tx.execute(
+                'SELECT FLEET_SPAWNS, ENTITY_SPAWNS FROM NPC_STATS WHERE ID=? AND SYS_X=? AND SYS_Y=? AND SYS_Z=?',
+                Object.values(pk));
+            const [FLEET_SPAWNS,ENTITY_SPAWNS] = result.rows![0];
+            return new NPCStatsModel({...pk,FLEET_SPAWNS,ENTITY_SPAWNS});
+        },{maxRetries:1});
+        await this.clearCachesForTable('NPC_STATS');
+        return record;
     }
 
     // =============================================================================

@@ -11,11 +11,30 @@ public final class StarMadeJdbcRows {
 
     private StarMadeJdbcRows() {}
 
+    /** Bind flattened nullable strings using the same prepared batch. */
+    public static void addRows(java.sql.PreparedStatement ps, int width, String[] values) throws java.sql.SQLException {
+        for (int i = 0; i < values.length; i++) {
+            ps.setString(i % width + 1, values[i]);
+            if ((i + 1) % width == 0) ps.addBatch();
+        }
+    }
+
+    /** Locate the driver selected by the running JVM, including an earlier classpath entry. */
+    public static String driverPath() throws Exception {
+        return new java.io.File(Class.forName("org.hsqldb.jdbc.JDBCDriver")
+                .getProtectionDomain().getCodeSource().getLocation().toURI()).getCanonicalPath();
+    }
+
     /** Use the public JDBC getters corresponding to the existing nodejs-jdbc projection. */
     public static String read(ResultSet rows, String types, int limit) throws SQLException, IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
-            for (int row = 0; row < limit && rows.next(); row++) {
+            out.writeBytes("SMR1");
+            out.writeBytes(types);
+            int count = 0;
+            // Stop only between complete rows. Readers continue until an empty frame.
+            while (count < limit && bytes.size() < 1024 * 1024 && rows.next()) {
+                count++;
                 for (int i = 0; i < types.length(); i++) {
                     int column = i + 1;
                     switch (types.charAt(i)) {
@@ -24,6 +43,18 @@ public final class StarMadeJdbcRows {
                             boolean present = !rows.wasNull();
                             out.writeBoolean(present);
                             if (present) out.writeInt(value);
+                            break;
+                        case 'H': case 'B': case 'F': case 'R':
+                            Object number = rows.getObject(column);
+                            out.writeBoolean(number != null);
+                            if (number != null) {
+                                switch (types.charAt(i)) {
+                                    case 'H': out.writeShort(((Number) number).shortValue()); break;
+                                    case 'B': out.writeBoolean((Boolean) number); break;
+                                    case 'F': out.writeFloat(((Number) number).floatValue()); break;
+                                    default: out.writeDouble(((Number) number).doubleValue());
+                                }
+                            }
                             break;
                         case 'h': out.writeShort(rows.getShort(column)); break;
                         case 'b': out.writeBoolean(rows.getBoolean(column)); break;
@@ -56,12 +87,14 @@ public final class StarMadeJdbcRows {
                     requireCapacity(bytes.size(), 0);
                 }
             }
+            requireCapacity(bytes.size(), 4);
+            out.writeInt(count);
         }
         return Base64.getEncoder().encodeToString(bytes.toByteArray());
     }
 
     /** Reject oversized frames before allocating their transfer representation. */
     private static void requireCapacity(int used, long additional) throws SQLException {
-        if (additional > MAX_BYTES - used) throw new SQLException("JDBC row block exceeds 16 MiB");
+        if (additional > MAX_BYTES - used) throw new SQLException("JDBC row block exceeds 16 MiB", "22001");
     }
 }

@@ -117,3 +117,34 @@ describe('Database reporter external service errors',()=>{
         r.schemaAnalyzer.analyzeSchema=async()=>{throw new Error('schema');};await rejects(r.generateExecutiveSummary(),/schema/);await r.destroy();
     });
 });
+
+describe('Performance measurement provenance',()=>{
+    it('distinguishes zero response time from unavailable telemetry',async()=>{
+        const r=reporter();
+        for(const details of [[],[{responseTime:0}]]){
+            r.connectionManager={testAllConnections:async()=>({healthyConnections:details.length,failedConnections:0,totalTested:details.length,details})};
+            const performance=await r.createDefaultPerformanceReport();
+            expect(performance.provenance.recommendations).to.equal('connection-health');
+            expect(performance.provenance.responseMs).to.equal(details.length?0:null);
+            for(const view of [r.generateHtmlReport({...report(),performance}),r.generateMarkdownReport({...report(),performance})]){
+                expect(view).to.include(details.length?'0 ms':'Unavailable');
+                expect(view).to.include('connection-health');
+            }
+        }
+        r.connectionManager={testAllConnections:async()=>{throw Error('unavailable');}};
+        const fallback=await r.createDefaultPerformanceReport();
+        expect(fallback.provenance.responseMs).to.equal(null);
+        expect(fallback.provenance.recommendations).to.equal('fallback');
+        expect(r.generateMarkdownReport({...report(),performance:fallback})).to.include('Unavailable');
+        const telemetry={timestamp:new Date(),systemMetrics:{cpu:{percentage:0},memory:{used:1,total:10,percentage:10}},
+            databaseMetrics:{activeConnections:1,errorRate:0},statistics:new Map([['query-time',{average:0}]]),
+            thresholdViolations:[],summary:{performanceScore:50,totalMetrics:1,insights:[]}};
+        const converted=r.convertPerformanceReport(telemetry);
+        expect(converted.provenance.responseMs).to.equal(0);
+        expect(r.generateHtmlReport({...report(),performance:converted})).to.include('monitor');
+        expect(r.generateMarkdownReport({...report(),performance:converted})).to.include('**Critical Issues** | 0');
+        expect(r.generateMarkdownReport({...report(),performance:fallback})).to.include('**Critical Issues** | Unavailable');
+        telemetry.statistics.clear();
+        expect(r.convertPerformanceReport(telemetry).provenance.responseMs).to.equal(null);
+    });
+});

@@ -610,6 +610,12 @@ export interface OptimizationRecommendation {
  * Performance report data (simplified structure)
  */
 export interface PerformanceReportData {
+    /** Explicit evidence behind latency, host metrics and recommendation text. Legacy numeric fields can contain placeholders. */
+    provenance?: {
+        responseMs:number|null;
+        recommendations:'monitor'|'connection-health'|'fallback';
+        hostMetrics:'cpu-memory'|'unavailable';
+    };
     /** Identity, creation time and scope of this performance report. */
     metadata: {
         reportId: string;
@@ -1155,8 +1161,9 @@ export class DatabaseReporter implements BaseModule {
      * Convert PerformanceReport to PerformanceReportData - FULLY IMPLEMENTED
      */
     private convertPerformanceReport(report: PerformanceReport): PerformanceReportData {
-        // Convert actual PerformanceReport to our PerformanceReportData format
+        const latency=[...report.statistics].find(([key])=>key==='query-time')?.[1].average;
         return {
+            provenance:{responseMs:latency??null,recommendations:'monitor',hostMetrics:'cpu-memory'},
             metadata: {
                 reportId: `perf_${Date.now()}`,
                 generatedAt: report.timestamp,
@@ -1264,6 +1271,7 @@ export class DatabaseReporter implements BaseModule {
             const avgResponseTime = this.calculateAverageResponseTime(connectionHealth.details);
             
             return {
+                provenance:{responseMs:connectionHealth.details.some(d=>Number.isFinite(d.responseTime))?avgResponseTime:null,recommendations:'connection-health',hostMetrics:'unavailable'},
                 metadata: {
                     reportId: `perf_default_${Date.now()}`,
                     generatedAt: new Date(),
@@ -1321,6 +1329,7 @@ export class DatabaseReporter implements BaseModule {
             
             // Fallback to basic structure
             return {
+                provenance:{responseMs:null,recommendations:'fallback',hostMetrics:'unavailable'},
                 metadata: {
                     reportId: 'fallback',
                     generatedAt: new Date(),
@@ -1451,12 +1460,29 @@ export class DatabaseReporter implements BaseModule {
         return String(value).replace(/[&<>"']/g, character => entities[character]);
     }
 
+    /** Display unavailable values explicitly and retain measured zeroes. */
+    private performanceView(data?:PerformanceReportData) {
+        const source=data?.provenance;
+        const latency=source?.responseMs;
+        const monitor=source?.recommendations==='monitor';
+        const summary=data?.summary;
+        return {
+            source:source?.recommendations??'unavailable',
+            response:latency==null?'Unavailable':latency+' ms',
+            critical:monitor?summary!.criticalIssues:'Unavailable',
+            warnings:monitor?summary!.warningIssues:'Unavailable',
+            health:monitor?summary!.overallHealthScore+'/100':'Unavailable',
+            errors:monitor?summary!.errorRate.toFixed(1)+'%':'Unavailable'
+        };
+    }
+
     /**
      * Generate comprehensive HTML report - FULLY IMPLEMENTED
      */
     private generateHtmlReport(report: any): string {
         const schema = report.schema;
         const performance = report.performance;
+        const evidence=this.performanceView(performance);
         const relationships = report.relationships;
 
         // Helper function for health score styling
@@ -1697,22 +1723,23 @@ export class DatabaseReporter implements BaseModule {
         ` : '<p><em>No tables found in the database.</em></p>'}
 
         <h2>? Performance Metrics</h2>
+        <p>Recommendation source: ${this.escapeHtml(evidence.source)}</p>
         <div class="performance-metrics">
             <div class="metric-card">
                 <div class="metric-title">Overall Health Score</div>
-                <div class="metric-value">${performance?.summary?.overallHealthScore || 0}/100</div>
+                <div class="metric-value">${evidence.health}</div>
             </div>
             <div class="metric-card">
                 <div class="metric-title">Average Response Time</div>
-                <div class="metric-value">${performance?.summary?.averageResponseTime || 0}ms</div>
+                <div class="metric-value">${evidence.response}</div>
             </div>
             <div class="metric-card">
                 <div class="metric-title">Total Queries</div>
-                <div class="metric-value">${performance?.summary?.totalQueries || 0}</div>
+                <div class="metric-value">Unavailable</div>
             </div>
             <div class="metric-card">
                 <div class="metric-title">Error Rate</div>
-                <div class="metric-value">${(performance?.summary?.errorRate || 0).toFixed(1)}%</div>
+                <div class="metric-value">${evidence.errors}</div>
             </div>
         </div>
 
@@ -1771,6 +1798,7 @@ export class DatabaseReporter implements BaseModule {
     private generateMarkdownReport(report: any): string {
         const schema = report.schema;
         const performance = report.performance;
+        const evidence=this.performanceView(performance);
         const relationships = report.relationships;
 
         // Helper function for byte formatting
@@ -1861,15 +1889,17 @@ export class DatabaseReporter implements BaseModule {
         // Performance section
         markdown += `## ? Performance Metrics
 
+Recommendation source: ${evidence.source}
+
 | Metric | Value |
 |--------|-------|
-| **Overall Health Score** | ${performance?.summary?.overallHealthScore || 0}/100 |
-| **Average Response Time** | ${performance?.summary?.averageResponseTime || 0}ms |
-| **Total Queries** | ${performance?.summary?.totalQueries || 0} |
-| **Slow Queries** | ${performance?.summary?.slowQueries || 0} |
-| **Error Rate** | ${(performance?.summary?.errorRate || 0).toFixed(1)}% |
-| **Critical Issues** | ${performance?.summary?.criticalIssues || 0} |
-| **Warning Issues** | ${performance?.summary?.warningIssues || 0} |
+| **Overall Health Score** | ${evidence.health} |
+| **Average Response Time** | ${evidence.response} |
+| **Total Queries** | Unavailable |
+| **Slow Queries** | Unavailable |
+| **Error Rate** | ${evidence.errors} |
+| **Critical Issues** | ${evidence.critical} |
+| **Warning Issues** | ${evidence.warnings} |
 
 `;
 

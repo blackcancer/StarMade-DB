@@ -58,3 +58,29 @@ describe('Sequence result and retry boundaries',()=>{
 describe('Missing sequence utility operations',()=>{
  for(const method of ['incrementSequence','peekNextId']) it(method+' rejects a missing sequence',async()=>{const c=sequenceStore();c.findById=async()=>null;let error:any;try{await c[method]('MINES');}catch(e){error=e;}expect(error).to.be.instanceOf(ValidationError);});
 });
+
+describe('Sequence arithmetic guards',()=>{
+ it('remembers unsupported returning syntax and preserves other errors',async()=>{
+  const c=sequenceStore(),query=stub(c,'executeQuery').rejects(Error('unexpected token: RETURNING'));
+  await c.generateId('MINES');
+  await c.generateId('MINES');
+  await c.generateBatchIds('MINES',{count:1});
+  expect(query.callCount).to.equal(1);
+  const other=sequenceStore();
+  other.executeQuery=async()=>{throw Error('uncertain commit');};
+  for(const name of ['generateId','generateBatchIds']){
+   const error=await other[name]('X',{count:2}).catch((e:any)=>e);
+   expect(error.message).to.include('uncertain commit');
+  }
+ });
+ it('never sends unsafe counters or repeats a completed allocation',async()=>{
+  const c=sequenceStore();
+  c.findById=async()=>({getIdGen:()=>Number.MAX_SAFE_INTEGER});
+  const update=stub(c,'executeUpdate');
+  for(const call of [()=>c.generateId('X'),()=>c.generateBatchIds('X',{count:2}),()=>c.incrementSequence('X'),
+   ()=>c.initializeSequence('X',{startValue:Infinity}),()=>c.resetSequence('X',0.1)]){
+   expect(await call().catch((e:any)=>e)).to.be.instanceOf(ValidationError);
+  }
+  expect(update.called).to.equal(false);
+ });
+});

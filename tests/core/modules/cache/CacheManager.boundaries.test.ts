@@ -28,3 +28,35 @@ describe('Cache capacity and lifecycle boundaries',()=>{
         await c.destroy(); await clock.tickAsync(20); expect(cleanup.callCount).to.equal(2);
     });
 });
+
+describe('Bounded cache recency',()=>{
+    it('measures binary slices, collections and replacements without evicting neighbors',async()=>{
+        const c:any=new CacheManager();
+        c.logger={debug:sinon.spy(),info:sinon.spy(),warn:sinon.spy(),error:sinon.spy()};
+        await c.initialize({getConfiguration:()=>({})});
+        try {
+            c.config.maxEntries=2;
+            await c.set('bytes',Buffer.alloc(5000).subarray(0,20));
+            expect(c.getStats().totalSizeBytes).to.equal(20);
+            await c.set('map',new Map([['xyz',new Uint8Array(32)]]));
+            expect(c.getStats().totalSizeBytes).to.equal(58);
+            await c.set('map',new Map([['abc',1n]]));
+            expect(c.getStats().totalSizeBytes).to.equal(34);
+            await c.set('bytes',new Uint8Array(10));
+            await c.set('third',new ArrayBuffer(17));
+            expect(await c.has('bytes')).to.equal(true);
+            expect(await c.has('map')).to.equal(false);
+            expect(c.getStats().totalSizeBytes).to.equal(27);
+            expect(c.estimateSize([null,true,new Date(0),{a:1}])).to.equal(19);
+            const circular=new Map();circular.set(1,circular);
+            expect(c.estimateSize(circular)).to.equal(8);
+            expect(c.estimateSize(new Set(['hello',2]))).to.equal(18);
+            c.config.maxSizeBytes=28;
+            await c.set('third',new Uint8Array(18));
+            expect(c.getStats().totalSizeBytes).to.equal(28);
+            await c.set('third',new Uint8Array(25));
+            expect(await c.has('bytes')).to.equal(false);
+            expect(c.getStats().totalSizeBytes).to.equal(25);
+        }finally{await c.destroy();}
+    });
+});

@@ -8,9 +8,18 @@ const manifest = readJSON('package.json');
 const lock = readJSON('package-lock.json');
 assert.equal(lock.version, manifest.version, 'Root lockfile version');
 assert.equal(lock.packages[''].version, manifest.version, 'Root locked package version');
+assert.equal(lock.packages[''].engines.node, manifest.engines.node, 'Locked Node requirement');
+const tarPackages=Object.entries(lock.packages).filter(([path])=>path.endsWith('/node_modules/tar') || path==='node_modules/tar');
+assert.ok(tarPackages.length>0, 'Expected the node-gyp archive dependency');
+for (const [path,entry] of tarPackages) assert.equal(entry.version,manifest.overrides.tar,path);
 if (process.env.GITHUB_REF_TYPE === 'tag') {
     assert.equal(process.env.GITHUB_REF_NAME, `v${manifest.version}`, 'Release tag version');
 }
+
+const repository = 'https://github.com/blackcancer/StarMade-DB';
+assert.equal(manifest.repository.url, repository + '.git');
+assert.equal(manifest.bugs.url, repository + '/issues');
+assert.equal(manifest.homepage, repository + '#readme');
 
 const javaSources = new Set(['native/StarMadeJdbcRows.java', 'scripts/CompileJdbcRows.java']);
 const gamePaths = /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i;
@@ -34,8 +43,8 @@ if (process.argv[2]) {
     const rejected = files.filter(path => gamePaths.test(path) || /\.java$/i.test(path) ||
         (gameFiles.test(path) && path !== 'dist/native/StarMadeJdbcRows.class'));
     assert.deepEqual(rejected, [], 'Proprietary paths or unexpected sources and binaries in npm');
-    for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'dist/native/StarMadeJdbcRows.class',
-        'scripts/starmade-db.mjs', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
+    for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'dist/sdk/Doctor.js', 'dist/sdk/Doctor.d.ts', 'dist/native/StarMadeJdbcRows.class',
+        'scripts/starmade-db.mjs', 'scripts/read-worker.mjs', 'dist/sdk/ReadWorker.js', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
         assert.ok(files.includes(path), `Missing npm package file ${path}`);
     }
     console.log(`Verified ${files.length} npm package files.`);

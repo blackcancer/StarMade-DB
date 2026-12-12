@@ -2,21 +2,54 @@
 
 TypeScript / ESM library for reading and managing StarMade’s HSQLDB data through JDBC. It provides connection pools, parameterized queries, transactions, schema analysis, caching, metrics, and table models/controllers.
 
-Version **2.1.0** adds the developer SDK, revision-checked binary edits,
-entity inspection and JDBC performance improvements.
-Database codecs default to the current game contract; select `legacy-sdk`
+## StarMade-DB 2.2.0
+
+This release includes Decoder 2.5.0, projected fleet reads, resumable
+exports, geometry revisions and atomic binary edits.
+
+**Upgrade to Node.js 22.12.0 or later before installing.** Node 24 is
+recommended. Rebuild the native bridge when changing Node versions.
+
+```sh
+npm install starmade-db@2.2.0
+```
+
+The npm package bundles Decoder
+and the native bridge sources. The JDK, build tools and HSQLDB driver
+are still required. See the [upgrade notes](docs/API.md#reviewing-compatibility-against-v210)
+and [SDK commands](docs/SDK.md#commands-and-sdk-reads).
+
+Database codecs default to the current game contract. Select `legacy-sdk`
 explicitly for data using the previous SDK interpretation. See the
 [qualification and migration notes](docs/SCHEMA_VALIDATION.md#corrections-open-20260923).
 
+See the [154-entry inventory](docs/INVENTORY.md) for implementation
+status and the [benchmark results](docs/PERFORMANCE.md) for measured
+tradeoffs. The [SDK examples](docs/SDK.md#reusable-projections-and-structural-snapshots)
+cover structural snapshots, scoped lookups, atomic writes and offline review.
+See [projected reads](docs/SDK.md#projected-relations-and-exact-totals)
+for per-fleet limits, exact statistics and deferred trade items. The
+[maintenance guide](docs/SDK.md#atomic-inserts-and-maintenance) covers
+atomic bulk inserts, patch conflicts and resumable visibility cleanup.
+For writes on a single lease, see [transaction controllers and cache policies](docs/SDK.md#transaction-controllers-and-cache-policies).
+The SDK also supports [opt-in scheduling and diagnostics](docs/SDK.md#opt-in-scheduling-and-diagnostics),
+[cost-limited profiling](docs/SDK.md#cost-limited-table-profiles),
+[bounded read retries and graceful shutdown](docs/SDK.md#retry-and-shutdown).
+
+The SDK includes [compact fleet rosters, sphere searches and plan inspection](docs/SDK.md#compact-reads-and-plan-inspection).
+For document tools, [import starmade-db/offline](docs/SDK.md#offline-documents-without-jdbc)
+to avoid starting the native bridge.
+
 ## Requirements and installation
 
-- Node.js 20.19+ on the 20.x line, or Node.js 22.12+.
+- Node.js 22.12.0 or later. The repository selects Node 24 with `.nvmrc`.
 - Java with a matching JDK when the native `java` dependency must be compiled. Set `JAVA_HOME` to that JDK; a JRE alone does not provide JNI headers.
 - A C/C++ compiler and Python for native dependency compilation.
 - StarMade’s `hsqldb.jar`, matching the database version.
-- The sibling `../StarMade-Decoder` checkout at tag `v2.3.0`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
+- For source builds only, the sibling `../StarMade-Decoder` checkout at tag `v2.5.0`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
 
-From the repository:
+For a source build, switch to Node 24 with `nvm use` if you use nvm.
+Reinstall dependencies after changing Node versions to rebuild the native Java bridge.
 
 ```bash
 export JAVA_HOME=/path/to/jdk
@@ -28,10 +61,20 @@ npm ci
 
 ## Developer workflow
 
+Use `npm run build:watch` during development. It starts TypeScript watch,
+copies the generated row contracts, and recompiles the optional Java reader
+when its source changes. Restart a running JVM after changing the reader.
+See [SDK traversal and query budgets](docs/SDK.md#traversal-cardinality-and-diagnostics)
+for filtered pages, composite keys, iterators and bounded area reads.
+
 Start with `starmade-db doctor`, then use `withDatabase()` for a scoped,
 read-only session. The [SDK guide](docs/SDK.md) demonstrates typed queries,
 fleet navigation, entity inspection, disposable fixtures and revision-checked
 binary edits.
+
+The SDK adds [startup measurements and pool profiles](docs/SDK.md#startup-measurements-and-pool-profiles),
+[isolated snapshot reads](docs/SDK.md#snapshot-read-worker) and
+[grouped string binding](docs/SDK.md#grouped-string-binding).
 
 ## Read data
 
@@ -81,6 +124,19 @@ console.log(page.map(player => player.getData()));
 ```
 
 Controllers use SQL column names from their model schema. `orderBy` accepts a column name, not a SQL expression; direction is `ASC` or `DESC`. Pagination requires non-negative safe integers; `limit: 0` means unlimited. Update column names are checked even when model validation is disabled. Decoder-backed model helpers use ESM imports.
+
+### Choosing an ID allocation method
+
+Use a writable offline world and an existing sequence. For example, with
+`const ids = await db.controller('ID_GEN_TABLE')`:
+
+| Caller needs | Call | Trade-off |
+|---|---|---|
+| One independently allocated ID | `await ids.generateId('MINE_GEN')` | One operation per request |
+| A range for one job | `await ids.generateBatchIds('MINE_GEN', {count: 100, returnIds: true})` | One reservation; unused IDs may remain after a failure |
+
+A range contains 1–10,000 IDs. Omit `returnIds` to use only the inclusive
+`startId` and `endId`. Do not combine unrelated callers into one reservation.
 
 ## Connections and transactions
 

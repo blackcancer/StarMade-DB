@@ -89,3 +89,18 @@ describe('Partially completed initialization rollback',()=>{
         await rejects(m.beginTransaction('partial'),/publication/);expect(m.getStatistics().activeTransactions).to.equal(0);expect(m.getActiveTransactionCount()).to.equal(0);expect(calls).to.deep.equal(['discard','release']);await m.destroy();
     });
 });
+
+describe('Session verification before reuse',()=>{
+    for(const field of ['autoCommit','readOnly','isolationLevel']){
+        it('discards a session whose '+field+' setter silently fails',async()=>{
+            const {m,connection,calls}=await manager();
+            const previous={autoCommit:true,readOnly:false,isolationLevel:2};
+            let reads=0;
+            connection.getSessionState=async()=>reads++?{...previous,[field]:null}:previous;
+            try{
+                await m.executeTransaction(async()=>42);
+                expect(calls).to.deep.equal(['discard','release']);
+            }finally{await m.destroy();}
+        });
+    }
+});

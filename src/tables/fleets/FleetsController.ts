@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Fleets Controller
  *
@@ -296,7 +297,7 @@ export class FleetsController extends BaseController<FleetsModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `FLEETS:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `FLEETS:find-all:${JSON.stringify(options)}:${scope(this.manager).version('FLEETS')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

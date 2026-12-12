@@ -1,3 +1,5 @@
+import {publish} from '../../CacheScope.js';
+import { QueryTrace } from './QueryTrace.js';
 /**
  * Parameterized Query Module v1.0
  * 
@@ -222,6 +224,8 @@ export interface ParameterizedQueryResult {
         poolMs: number;
         /** Time spent executing and materializing the result in JDBC. */
         jdbcMs: number;
+        /** Reader selected for a diagnosed result set, absent on writes. */
+        reader?: string;
     };
     /** Whether result came from cache */
     fromCache?: boolean;
@@ -302,6 +306,12 @@ export interface QueryExecutionOptions {
     timeoutMs?: number;
     /** Read rows in bounded JVM blocks when available. */
     batchRows?: boolean;
+    /** Maximum buffered rows per read, from 1 to 4096. Defaults to 256. */
+    blockSize?: number;
+    /** Maximum returned rows, or zero for no JDBC cap. */
+    maxRows?: number;
+    /** Preserve SQL NULL primitives and read DECIMAL/NUMERIC as text with scale. Defaults to legacy conversion. */
+    exactValues?: boolean;
     /** Capture separate driver and pool timings for this call. */
     diagnostics?: boolean;
     /** Execution mode override */
@@ -387,6 +397,9 @@ export interface ParameterizedQueryStatistics {
  * @implements {ModuleEventEmitter<ModuleEvent>}
  */
 export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<ModuleEvent> {
+    /** Operation-scoped instrumentation shared with typed controller reads. */
+    readonly traces = new QueryTrace();
+
     /** @readonly Module name identifier */
     /** Stable module identifier used when registering and looking up the module. */
     public readonly name = 'parameterized-query';
@@ -650,6 +663,7 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
             });
         }
 
+        const finish = this.traces.context.getStore()?.begin(sql);
         const startTime = Date.now();
         this.statistics.totalQueries++;
 
@@ -665,7 +679,9 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
             const preparedStatement = await this.prepareStatement(sql, parameters, BindingStrategy.POSITIONAL, options);
             
             // Execute the prepared statement
-            const result = await this.executeStatement(preparedStatement, parameters, options);
+            const result = await this.executeStatement(preparedStatement, parameters,
+                finish ? { ...options, diagnostics: true } : options);
+            finish?.(result.rows, result.timings!.jdbcMs, result.timings!.poolMs, false, result.timings!.reader);
 
             // Update statistics
             const executionTime = Date.now() - startTime;
@@ -674,6 +690,7 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
             return result;
 
         } catch (error) {
+            finish?.([], 0, 0, true);
             const executionTime = Date.now() - startTime;
             this.logger.error('Failed to execute parameterized query', {
                 operation: 'execute-error',
@@ -1006,7 +1023,15 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
                 });
 
                 // Execute the query using JDBC connection with parameter binding
-                const result = await connection.execute(statement.sql, parameters, {timeoutMs: options.timeoutMs ?? this.config!.defaultTimeoutMs, ...(options.batchRows ? {batchRows: true} : {})});
+                const result = await connection.execute(statement.sql, parameters, {
+                    timeoutMs: options.timeoutMs ?? this.config!.defaultTimeoutMs,
+                    ...(options.maxRows !== undefined ? {maxRows: options.maxRows} : {}),
+                    ...(options.diagnostics ? {explainReader:true} : {}),
+                    ...(options.blockSize!==undefined?{blockSize:options.blockSize}:{}),
+                    ...(options.batchRows ? {batchRows: true} : {}),
+                    ...(options.exactValues ? {exactValues: true} : {})
+                });
+                publish(this.manager,statement.sql);
                 let generatedIdentity: unknown;
                 if (options.returnGeneratedIdentity) {
                     const identity = await connection.execute('SELECT IDENTITY() AS GENERATED_ID FROM (VALUES(0)) t(x)', [],
@@ -1027,7 +1052,7 @@ export class ParameterizedQuery implements BaseModule, ModuleEventEmitter<Module
                     columns: result.columns,
                     affectedRows: result.rowsAffected || 0,
                     generatedIdentity,
-                    ...(options.diagnostics ? { timings: { poolMs, jdbcMs: result.executionTime } } : {}),
+                    ...(options.diagnostics ? { timings: { poolMs, jdbcMs: result.executionTime, reader:result.reader } } : {}),
                     executionTime,
                     statementId: statement.id,
                     fromCache: false,

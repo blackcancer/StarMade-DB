@@ -215,6 +215,9 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
      * @type {boolean}
      */
     private _initialized = false;
+
+    /** Elapsed JVM configuration and first pool creation times in milliseconds. */
+    public readonly startupTimings = {factoryMs:0, poolMs:0};
     /**
      * Timestamp of the last automatic reconnection request. 
      * @private 
@@ -354,10 +357,14 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         this.buildConfiguration();
 
         // Initialize JDBC factory
+        const factoryStart = performance.now();
         await this.initializeJDBCFactory();
+        this.startupTimings.factoryMs = performance.now() - factoryStart;
 
         // Initialize connection pool with real JDBC connections
+        const poolStart = performance.now();
         await this.initializeRealPool();
+        this.startupTimings.poolMs = performance.now() - poolStart;
 
         // Start health monitoring and cleanup
         this.startHealthMonitoring();
@@ -643,7 +650,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
             timeoutMs: managerConfig.connection.timeoutMs!,
             maxRetries: managerConfig.connection.maxRetries!,
             retryDelayMs: 1000,
-            enablePooling: managerConfig.connection.maxConcurrentConnections! > 1,
+            enablePooling: managerConfig.connection.maxConcurrentConnections! > 1 || managerConfig.connection.poolSingleConnection === true,
             maxPoolSize: Math.min(managerConfig.connection.maxConcurrentConnections!, 3), // Reduced pool size
             minPoolSize: Math.max(1, Math.min(1, managerConfig.connection.maxConcurrentConnections! / 3)), // Reduced minimum pool size
             idleTimeoutMs: 60000, // Reduced to 1 minute
@@ -851,17 +858,55 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         }
     }
 
-    /**
-     * Retrieves a JDBC connection. If pooling is enabled, it will attempt to reuse
-     * an available connection from the pool or create a new one if space is available.
-     * If the pool is full, it will wait for a connection to become available.
-     * @async
-     * @returns {Promise<JDBCConnection>} A ready-to-use JDBC connection.
-     * @throws {ModuleNotInitializedError} If the manager is not initialized.
-     * @throws {ConnectionError} If creating a new connection fails.
-     * @throws {ConnectionTimeoutError} If waiting for a connection times out.
-     */
-    public async getConnection(): Promise<JDBCConnection> {
+    /** Active and pending checkouts, keyed by an opaque local sequence. */
+    private readonly borrowers = new Map<number,{owner:string;start:number;connection?:JDBCConnection}>();
+    /** Locate the current checkout without scanning unrelated waiters on every release. */
+    private readonly checkoutByConnection = new Map<JDBCConnection,number>();
+    /** Monotonic checkout number within this pool. */
+    private checkoutNumber = 0;
+    /** Peak concurrent checkouts including pending requests since the pool opened. */
+    public peakDemand = 0;
+    /** Stop accepting work once graceful shutdown has started. */
+    private draining = false;
+
+    /** Stop new checkouts and wait up to the grace period. Return diagnostics without SQL or user data. */
+    public async drain(graceMs:number) {
+        if(!Number.isSafeInteger(graceMs)||graceMs<0) throw new ConfigurationError('Invalid drain grace period');
+        this.draining=true;
+        const end=performance.now()+graceMs;
+        while(this.borrowers.size && performance.now()<end) {
+            await new Promise(resolve=>setTimeout(resolve,Math.min(10,end-performance.now())));
+        }
+        return [...this.borrowers].map(([checkout,{owner,start,connection}])=>({
+            checkout,owner,pending:!connection,elapsedMs:performance.now()-start
+        }));
+    }
+
+    /** Track pending admission and active ownership until failure or return. */
+    public async getConnection({signal,maxQueue,owner='query'}: {
+        signal?:AbortSignal;maxQueue?:number;owner?:'query'|'cursor'|'transaction'
+    } = {}):Promise<JDBCConnection> {
+        if(this.draining) throw new ConfigurationError('Connection pool is draining');
+        const checkout=++this.checkoutNumber;
+        const entry:{owner:string;start:number;connection?:JDBCConnection}={owner,start:performance.now()};
+        this.borrowers.set(checkout,entry);
+        this.peakDemand=Math.max(this.peakDemand,this.borrowers.size);
+        try {
+            entry.connection=await this.checkout(signal,maxQueue);
+            this.checkoutByConnection.set(entry.connection,checkout);
+            return entry.connection;
+        }catch(error){
+            this.borrowers.delete(checkout);
+            throw error;
+        }
+    }
+
+    /** Acquire a direct or pooled connection, subject to the queue limits. */
+    private async checkout(signal?:AbortSignal,maxQueue?:number):Promise<JDBCConnection> {
+        signal?.throwIfAborted();
+        if (maxQueue !== undefined && (!Number.isSafeInteger(maxQueue) || maxQueue < 0)) {
+            throw new ConfigurationError('Invalid connection queue limit');
+        }
         if (!this._initialized || this.destroyed) {
             throw new ModuleNotInitializedError('ConnectionManager', 'get connection', {
                 operation: 'get-connection',
@@ -938,7 +983,8 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
         }
 
         // Pool is full, wait for available connection
-        return await this.waitForAvailableJDBCConnection();
+        if (maxQueue !== undefined && this.queueDepth >= maxQueue) throw new ConnectionError('Connection queue full');
+        return await this.waitForAvailableJDBCConnection(signal);
     }
 
     /**
@@ -1097,6 +1143,9 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
     /** Pending lease requests, in arrival order. */
     private readonly leaseWaiters = new Set<() => void>();
 
+    /** Number of callers waiting for a JDBC lease. */
+    public get queueDepth(): number { return this.leaseWaiters.size; }
+
     /** Start one replacement for queued callers when an invalid session leaves the pool. */
     private replaceForWaiters(): void {
         if (this.destroyed || !this.leaseWaiters.size || !this.config ||
@@ -1113,13 +1162,19 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
     }
 
     /** Request a lease with a deadline and wake immediately when pool capacity changes. */
-    private async waitForAvailableJDBCConnection(): Promise<JDBCConnection> {
+    private async waitForAvailableJDBCConnection(signal?:AbortSignal): Promise<JDBCConnection> {
         const timeoutMs = this.config?.timeoutMs || 15000;
         const start = Date.now();
         return new Promise((resolve, reject) => {
             const cleanup = () => {
                 clearTimeout(timer);
+                signal?.removeEventListener('abort',cancel);
                 this.leaseWaiters.delete(check);
+            };
+            const cancel = () => {
+                cleanup();
+                reject(signal!.reason);
+                this.wakeLeaseWaiters();
             };
             const expire = () => {
                 cleanup();
@@ -1156,6 +1211,7 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
                 resolve(connection.jdbcConnection);
             };
             const timer = setTimeout(expire, timeoutMs);
+            signal?.addEventListener('abort',cancel,{once:true});
             this.leaseWaiters.add(check);
             check();
         });
@@ -1185,6 +1241,15 @@ export class ConnectionManager implements BaseModule, ModuleEventEmitter<Connect
      * @returns {Promise<void>} A promise that resolves when the connection is released.
      */
     public async releaseConnection(jdbcConnection: JDBCConnection): Promise<void> {
+        const owner=this.checkoutByConnection.get(jdbcConnection);
+        // Detach before returning the handle. A queued borrower can receive it before release resolves.
+        this.checkoutByConnection.delete(jdbcConnection);
+        try {await this.returnConnection(jdbcConnection);}
+        finally {if(owner)this.borrowers.delete(owner);}
+    }
+
+    /** Validate and return a borrowed connection to its physical pool. */
+    private async returnConnection(jdbcConnection:JDBCConnection):Promise<void> {
         if (!jdbcConnection) {
             this.logger.warn('Attempted to release null/undefined connection', {
                 operation: 'release-connection-null'

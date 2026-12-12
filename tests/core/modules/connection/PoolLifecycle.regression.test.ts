@@ -107,3 +107,27 @@ describe('Delayed reconnection integration ownership',()=> {
         await value.setupReconnectionIntegration();expect(clock.countTimers()).to.equal(0);
     });
 });
+
+describe('Lease queue admission',()=>{
+    it('rejects overload and removes cancelled borrowers before returning the next lease',async()=>{
+        const pool=configuredPool();
+        const busy=entry({id:'busy',close:async()=>{}});
+        busy.isReserved=true;
+        pool.connectionPool.set('busy',busy);
+        const ctrl=new AbortController();
+        const first=pool.getConnection({signal:ctrl.signal,maxQueue:1}).catch((e:any)=>e);
+        expect(pool.queueDepth).to.equal(1);
+        expect((await pool.getConnection({maxQueue:1}).catch((e:any)=>e)).message).to.include('queue');
+        const next=pool.getConnection();
+        ctrl.abort(new Error('stop waiting'));
+        expect((await first).message).to.equal('stop waiting');
+        expect(pool.queueDepth).to.equal(1);
+        busy.isReserved=false;
+        pool.wakeLeaseWaiters();
+        expect(await next).to.equal(busy.jdbcConnection);
+        expect(pool.queueDepth).to.equal(0);
+        expect((await pool.getConnection({signal:ctrl.signal}).catch((e:any)=>e)).message).to.equal('stop waiting');
+        for(const maxQueue of [-1,0.5]) expect((await pool.getConnection({maxQueue}).catch((e:any)=>e)).message).to.include('queue');
+        await pool.destroy();
+    });
+});

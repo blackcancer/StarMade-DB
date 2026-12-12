@@ -13,6 +13,279 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
+## Version 2.2.0
+
+The final release candidate passed 4,567 tests on each runtime. The
+release uses the same source, tests and locked dependency versions.
+All 94 executable TypeScript files reached 100% line and branch coverage
+individually. JSDoc covered all 5,644 declarations including private members.
+The Linux x64 checks used OpenJDK 24.0.2 and Decoder 2.5.0.
+
+| Node | Lines | Branches | Offline installation |
+|---|---:|---:|---|
+| 22.12.0 | 64,955 | 11,980 | Admin and DynMap passed |
+| 24.24.0 | 64,955 | 12,012 | Admin and DynMap passed |
+
+The two candidate archives matched byte for byte. The local GitHub Packages
+repack preserved all 2,725 paths. The [dependency audits](#dependency-check-12-december-2026)
+reported zero findings.
+
+## December 2026 SDK work in progress
+
+### Final six experiments
+
+The [final measurements](PERFORMANCE.md#final-six-decisions) cover B03,
+B08, B12, H01, H03 and H04 on 12 December 2026. Four opt-in paths were
+adopted. The direct byte and update probes remain benchmarks only.
+The [inventory](INVENTORY.md) records 152 implementations and two
+completed evaluations in the original order. No experiments remain open.
+
+The final `npm run validate` in an isolated copy passed 4,566 tests.
+All 94 executable TypeScript files individually passed the blocking
+100% line and branch thresholds (64,949 lines and 12,010 branches).
+JSDoc covered 5,644 of 5,644 declarations including private members.
+These coverage totals exclude Java and standalone scripts. The source,
+tests and compiled runtime matched the working tree. The 429-file npm
+archive passed strict consumer compilation and runtime checks in both
+layouts. The SDK type contracts, CLI checks and workflow lint passed
+locally. No remote release or CI run was performed.
+
+The new integration tests in `tests/sdk/experiments-next.test.ts` check
+pool admission and lease reuse, anonymous timings, disposable CLI startup,
+nullable strings and rollback, modified snapshots, invalid copies, queue
+saturation, abort, idle expiry, rejected reads, restart and disposal.
+The public and internal API references regenerated identically. Compared
+with v2.1.0, the local API report lists 362 additions and 12 changes.
+The only removed source declaration is RowId, which is still re-exported.
+The offline package passed both Admin and DynMap checks with 2,706 files,
+including actual worker reads and Decoder 2.5.0 at 969aff6.
+
+### Follow-up on the 16 experiments
+
+On 12 December 2026, npm run validate passed 4,561 tests after the
+[follow-up](PERFORMANCE.md#follow-up-on-the-16-experiments). All 92 executable
+TypeScript files individually passed the blocking 100% line and branch
+thresholds. Totals were 64,665 lines, 12,028 branches and 2,605 functions.
+JSDoc covered all 5,618 declarations including private members. The original
+sampling test exceeded 30 seconds before bounded sample reuse and passed
+in 8.50 seconds in the final suite with the same timeout and assertions.
+The SDK contracts, generated references, inventory and workflow lint passed.
+
+The 420-file npm archive passed Admin and DynMap checks, including NodeNext
+and bundler compilation and natural exit after importing the offline path.
+The bundled installation check verified 2,697 files and both consumer
+layouts with Decoder 2.5.0 at 969aff6, Node 20.20.2 and JDK 24.0.2.
+These checks ran locally. No remote publication was performed.
+
+### Previous inventory review
+
+On 12 December 2026, npm run validate passed 4,555 tests. All 91
+executable TypeScript files reached 100% of lines and branches individually
+under the blocking c8 gate. Totals were 64,474 lines, 11,820 branches and
+2,581 functions. The JSDoc gate covered 5,605 of 5,605 declarations,
+including private members. The TypeScript coverage figures exclude Java,
+standalone scripts and probes. Strict SDK contracts, generated documentation
+reproducibility, inventory order and local workflow lint checks passed.
+This is a local working tree result. No publication or remote run is implied.
+
+The final inventory review adds transaction and cache integration checks
+in `tests/sdk/completion.test.ts`, negative and positive TypeScript
+contracts, prepared-stream cancellation and telemetry assertions. The
+[decision table](INVENTORY.md#decisions-for-the-final-35-entries) links
+the public features to the [measurements](PERFORMANCE.md#final-inventory-comparisons).
+The API comparison against v2.1.0 found eight changed entries, including
+the expanded shared cache statistics. The RowId source declaration moved
+and its SDK export remains available.
+
+The packed consumer check verified 416 files and both layouts including
+the typed transaction and lookup APIs. The offline installation check
+verified 2,693 files with bundled Decoder 2.5.0 at 969aff6 under Node
+20.20.2 and JDK 24.0.2. Both installations ran the deep doctor and
+a synthetic fleet query. A separate local negative check initialized
+the JVM with the correct driver, changed HSQLDB_JAR to an unrelated
+temporary file, and confirmed a failing loaded-driver digest despite
+a successful block read. The JVM kept its original driver. The system
+Java runtime lacks JNI headers, so offline installation used a complete
+JDK with the matching Node headers. The two Java source files reviewed
+in the repository implement the project helper and its build script.
+Neither the package nor the working file inventory contained game sources.
+
+### Earlier verification
+
+An earlier 12 December development build passed 4,545 tests with Decoder 2.5.0
+and java 0.18.0 on Node 20.20.2. All 88 executable TypeScript files
+individually reached 100% line and branch coverage under the blocking
+c8 gate. Totals were 64,130 lines, 11,616 branches and 2,550 functions.
+All 5,575 declarations passed the JSDoc check, including private members.
+These totals exclude Java and standalone tools. Strict SDK type contracts
+also passed. The report IDs match the original research order.
+
+The local archive contained 404 files. Both Admin and DynMap consumer
+layouts passed compilation under NodeNext and bundler resolution and
+ran the new projection, transaction, inspection and cleanup assertions.
+The command help and exit-code checks passed. The v2.1.0 API comparison
+reports one removed source declaration for RowId. Its definition moved
+to core/RowId and the SDK still re-exports the type. The comparison also
+reports seven changed entries. Review the [SDK guide](SDK.md) before
+upgrading. No remote CI run or release is implied.
+
+Run `node tools/verify-generated.mjs` to check seeds 13, 4099 and
+65537 against SQL after atomic inserts. The probe reduces each 26-row
+duplicate-key failure to the two colliding rows and verifies rollback.
+`node tools/verify-projections.mjs` confirms that the three PUBLIC
+metadata queries exclude a second schema and preserve the order and
+uniqueness of a composite index. Three fleet memberships share two
+distinct entity keys.
+
+The extended JDBC checks use only disposable worlds. Two concurrent
+editors produced one successful update and one field conflict. A 201-key
+lookup used three queries and the same budget rejected an extra read.
+Trade summaries needed two queries plus one explicit item fetch. Two
+separate diagnostic worlds retained independent state. Run
+`node tools/verify-extended.mjs` after building.
+
+An earlier development tree with Decoder 2.5.0 passed 4,526
+tests on Node 20.20.2 with java 0.18.0. The per-file gate accepted all
+86 executable TypeScript files, covering 63,638 lines and 11,288 branches.
+JSDoc covered 5,546 of 5,546 declarations including private members.
+The extracted archive had 396 files. The separate offline install probe
+verified 2,673 paths per bundled package on each of three Node versions.
+
+An earlier local validation with Decoder 2.5.0 passed 4,517 tests.
+All 84 executable TypeScript files reached 100% lines (63,412) and
+branches (11,179) individually. All 5,516 declarations passed the JSDoc
+check, including private members. The packed consumer checks passed for
+both layouts with 388 archive files. This covers the TypeScript SDK, not Java or benchmark scripts.
+
+An earlier local c8 run on 12 December passed 4,487 tests with 62,322 lines
+and 10,600 branches covered across 76 executable TypeScript files. The
+per-file gate remained enabled. The JSDoc check covered 5,410 declarations.
+The linked Decoder changed to 2.5.0 during development. These local checks
+preceded the CI pin update to 2.5.0. The packaged consumer checks
+also passed after the dependency change. A separate local pipeline smoke
+test covered a slow sink, an aborted pipeline and a failing sink.
+
+The [inventory](INVENTORY.md) has 154 entries including 152 implemented
+and 2 evaluated proposals. Run `node scripts/check-inventory.mjs`
+to check the IDs, report order and counts. This check covers the inventory
+structure. Evidence for each behavior comes from tests and measurements.
+References below identify changes, not release approval. A measured experiment
+is not automatically a default setting.
+
+| Inventory IDs | Implementation and evidence | Remaining limits |
+|---|---|---|
+| C04, F09, H09 | [Timeout, retry and shutdown](SDK.md#retry-and-shutdown). The tests hold a cursor and a transaction, refuse new work and check cleanup failures. | Only SDK-generated reads opt in. Native teardown can outlive the grace period. |
+| C10, G03 | [Slow export sink](PERFORMANCE.md#export-sink-timing) and 50 concurrent missing-key reads on a snapshot. | Timing includes scheduling. Lookup coalescing is instance-local. |
+| G02, I03, I05–I06 | [Table profiles](SDK.md#cost-limited-table-profiles) with exact counts, row and distinct limits, separate structural cache, scoped data invalidation and detached return values. | Per-statement timeout. External writes and direct JDBC access require explicit invalidation. |
+| I11 | Performance provenance identifies monitor, connection health and fallback. Report views label missing measurements as unavailable. | Legacy numeric fields can contain placeholders. Check provenance before interpreting values. |
+| L14 | Generated visibility batches use seeds 13, 4099 and 65537, compare an independent model to SQL, force rollback and check composite pagination with three projections. | Failures identify the seed and offending row or key. The generated JDBC probe shrinks injected duplicate keys to two rows. |
+| C06, E07–E08 | [Traversal](SDK.md#traversal-and-optional-prefetch), grouped ancestors, missing flagships and one-block lookahead. | Prefetch waits for an outstanding fetch on early exit. |
+| F03–F04, H07 | [Foreign-key and update grouping](PERFORMANCE.md#foreign-keys-and-contiguous-updates) and [health scheduling](PERFORMANCE.md#health-probe-scheduling). | Disposable probes only. |
+| F07, H06 | [Window and admission experiments](PERFORMANCE.md#request-windows-and-admission). | No production scheduling policy. |
+| H03, I12, J13 | [Warm process, disposable plans and revision reuse](PERFORMANCE.md#traversal-child-processes-and-archive-reuse). | Fixture-specific probes. |
+| I10, J06, J09, K04 | [Report output](SDK.md#traversal-and-optional-prefetch), [semantic comparisons, previews and shareable errors](SDK.md#document-review-and-diagnostic-sharing). | Existing report formats and logs remain separate. |
+| A09 | [Wall-clock checks](API.md#jdbc-wall-clock-values) over 16 combinations. | Zone-free timestamps only. |
+| B03, B08, B12 | [Java bridge alternatives](PERFORMANCE.md#java-bridge-alternatives). | The [final campaign](PERFORMANCE.md#final-six-decisions) supports B03 for nullable string batches. B08 and B12 remain closed. |
+| H04, H08 | [Connection expansion](PERFORMANCE.md#connection-expansion) plus transaction safety tests. | No automatic tuning. |
+| D14, I02, I07, I09 | [Generated keys, named projections and structural diffs](SDK.md#reusable-projections-and-structural-snapshots) with a three-query budget. | Live-to-live diffs include generated names. Deep analyzer and model comparisons remain separate. |
+| E18–E19, F01–F02, F05, F11–F12, G01 | [Atomic SDK writes](SDK.md#atomic-writes-on-a-disposable-world), two concurrent increments, conditional rename, cleanup and rollback after 105 observations. | Use tx.controller for bound projections and writes. Legacy controller instances acquire separate leases. |
+| G03–G04, G08–G09 | [Snapshot lookups](SDK.md#read-only-snapshot-lookups) with abort, eviction, failures and late completion checks. | Fresh and cached policies work on writable worlds. Only snapshot mode can retain misses. |
+| L05 | Six clean offline installs, two per runtime. See the [package probe](#offline-package-installation). | Local Linux x64. Remote matrix pending. |
+| B07, E04, E06, H10 | [Block sizes, query shapes and exit watchdog](PERFORMANCE.md#jdbc-block-size-relationships-and-process-lifetime). | Neither child exited within 15 seconds. |
+| A10, B06, B09–B11 | SMR1 version and layout checks, in-place text decoding, positional duplicate labels in exact mode and fallback diagnostics. | Oversized Java frames fail at 16 MiB. No partial cursor restart. |
+| B01–B02 | [Single-lease experiment](PERFORMANCE.md#jdbc-handles-and-decoder-experiments) checks handle and layout reuse. | Capacity one with alias, schema epoch, type and session changes tested. |
+| C01, C03, C05, H05 | Prepared streams, explicit cursor requirement, queue cancellation and admission limits. | Cancellation is cooperative after checkout. The stream deadline covers admission and pauses. Native preparation and cleanup may settle later. |
+| C07–C10 | CSV and NDJSON sink, durable page checkpoints, readiness and sink timings. | A failed page may replay. |
+| D03, D12–D13, D15 | Offline placeholder descriptions, numeric sums and counts, positional tuples and diagnostic opt-in. | No consistent timing benefit for tiny projections. |
+| E01–E03, E10–E17 | Compact fleet cards, territory, station, route and conversation pages, player names, effects and sector counts, storage usage. | The legacy summary retains fixed fields. The new projection uses per-parent shares. Name search matches exact account or display names. |
+| F06, F08, F10 | Unsupported RETURNING detection per controller, safe counter checks and transaction-scoped binary edits. | Numeric sequences remain restricted to safe integers. |
+| G05–G07, G10 | Query executor recency, byte estimates, volatile expression bypass and bounded history. | CacheManager measures binary views and maintains recency independently of the query cache. |
+| J01–J05, J07, J10, J14 | Grouped cells, immutable internal bindings, edit descriptions, changed ranges, validation and offline file lookup. | Transient JDBC block size is independent of the output budget. The optional window helper has a separate byte budget. |
+| J11–J12 | [Decoder edit and pool experiments](PERFORMANCE.md#jdbc-handles-and-decoder-experiments). | Synthetic files only. |
+| K05–K10, L14 | Driver hash, JDBC probe, command help and read-only routes, seeded page and projection checks. | The deep check requires the optional helper. |
+| L08–L09 | Release manifest and file-list verification against the existing release. | Validation below covers a local repack. No publication. |
+| A01–A02, L13 | Explicit values in row-stream-jdbc.test.ts exercise both JDBC paths, including dates, bytes, null primitives, scaled decimals and BIGINT. | Exact conversion requires opt-in. The Java helper has functional tests, not a Java coverage percentage. |
+| A03–A05 | Cache ownership, preview snapshots and cursor limits are checked in row-stream-jdbc.test.ts and workflow.test.ts. | Preview observers must return serializable data. |
+| B04–B05 | Regular block reads, streamed exact values and parameterized caps are exercised on HSQLDB. | Block selection remains optional. |
+| D01–D02, D10, M01 | Projection descriptors, key handling, positional lookups and hasMore have workflow and compile-time checks. | Positional lookup requires one integer key. Paging supports composite keys. |
+| D04–D06 | Literal searches, comparisons, ranges, IN and grouped conditions on select calls. | The same predicates apply to ordered pages. |
+| A06–A08 | Signed grouped and facade keys, controller retry, concurrent closure and handle invalidation. | Use toExactJSON for signed model keys. Legacy serialization remains unchanged. |
+| C02, D07–D11, K11 | Composite and text paging, typed iterators, cardinality helpers and synthetic tables. | No shared transaction across pages. |
+| E05, I01, I04, I08 | Bounded viewport and grouped SDK catalog with optional totals. | The deep schema analyzer remains separate. |
+| K01–K03 | Operation budgets, reader selection, payload estimates, mapping time, duration percentiles and pool snapshots. | Positional parameterized module only. |
+| L01, L04 | Strict NodeNext and bundler checks on the extracted SDK use linked dependencies. The [bundled probe](#offline-package-installation) installs into isolated Admin and DynMap layouts. | Existing applications remain unchanged. |
+| L03 | Clean build and live edits of both SDK declarations and Java helper verified on a disposable checkout. | Restart JVM after rebuilding Java. |
+| L11 | JSDoc and API generation include generated row members. The consumer check compiles and runs the fleet, inspector and atomic recipes extracted from the guide. | Negative projection tests are in tests/sdk/types.contract.ts. |
+| E09, E20 | Two trade queries and a range-allocation example with persisted sequence checks. | See [measurements](PERFORMANCE.md#local-sdk-comparison-12-december-2026). |
+| K12–K13 | [Recovery actions and SDK examples](SDK.md#error-recovery). | Actual application deployments remain outside the test. |
+| L06–L07, L12 | Linked revision checks, project links and raw timing samples. | Bundled candidates carry Decoder version, mode and commit. Historical published archives are unchanged. Remote workflow pending. |
+
+The [startup experiment](PERFORMANCE.md#fresh-process-startup-profiles)
+covers H01–H02 without changing module defaults. L02 adds a [standalone doctor import](PERFORMANCE.md#diagnostics-import-cost). L10 adds a local API comparison, described in the
+[API guide](API.md#reviewing-compatibility-against-v210).
+The [inventory](INVENTORY.md) identifies open work by report ID. See [SDK examples](SDK.md) for the public contracts.
+
+### Offline package installation
+
+On 12 December the native bridge java 0.16.2 failed to compile under Node
+24.24.0 in the V8 indexed getter. The lockfile now selects java 0.18.0
+and nan 2.30.0. The earlier Node 20 compatible build passed the following local checks
+on Linux x64, with OpenJDK 24.0.2, HSQLDB 2.3.4 and Decoder 2.5.0 at
+`969aff69732b0b1c003b2ed5ce828e12cc772989`.
+
+| Node | ABI | Admin layout | DynMap layout |
+|---|---:|---|---|
+| 20.19.0 | 115 | Deep doctor and query passed | Deep doctor and query passed |
+| 22.12.0 | 127 | Deep doctor and query passed | Deep doctor and query passed |
+| 24.24.0 | 137 | Deep doctor and query passed | Deep doctor and query passed |
+
+After building both projects, set `JAVA_HOME` to a complete JDK and set
+`HSQLDB_JAR`. Run `node scripts/check-bundled.mjs` with the matching Node
+headers available to node-gyp. Preparing dependencies from the two
+lockfiles can require the registry. The subsequent two npm installs use
+offline mode and a private empty cache. The test removes third-party
+logs and Java example archives from its temporary staging area, checks the
+file list and installs the bundled SDK in isolated Admin and DynMap layouts.
+Both import from the package root, run `doctor --deep` and read a synthetic
+fleet. The archive is disposable unless an explicit output directory is passed to the check. The two applications retain their existing
+imports and deployment settings.
+
+The installed probe records Node, ABI, architecture, JDK, Decoder revision,
+dependency mode, file count and archive SHA-256. The Decoder check uses
+the workflow revision and the lockfile version. Local changes to its
+source, build scripts, native files, CLI, manifest, lockfile or TypeScript
+configuration block timing. Rebuild before measuring because Git cannot
+identify stale ignored build outputs.
+
+### Release archive checks
+
+The historical npm archive for v2.1.0 contains Decoder 2.3.0. Its SHA-256
+matches the previous publication workflow. A local GitHub Packages repack
+preserved all 2,602 paths. The manually dispatched workflow now reads
+`.github/release.json`. Check the archive with `node scripts/check-release.mjs
+archive.tgz pack.json` before publishing. The manifest binds version,
+Decoder version, compressed SHA-256 and SHA-256 of sorted package-relative
+paths joined with LF (no final newline). For a new release review the actual
+path list and the dependencies before updating those values. The workflow
+checks the existing prohibited file patterns independently.
+
+### Dependency check (12 December 2026)
+
+Version 2.2.0-rc.1 requires Node.js 22.12.0 or newer. The project keeps
+java 0.18.0 and node-gyp 12.4.0 and pins tar 8.1.7 via npm overrides.
+The previous candidate used tar 7.5.24. Its production audit reported
+three high-severity packages and the full audit reported two. Both
+reports traced the finding to tar. Both lockfile audits now report zero
+findings (`npm audit` and `npm audit --omit=dev`, 12 December 2026).
+
+Clean installs with strict engine checks compiled the native bridge on
+Node 22.12.0 and 24.24.0. On both runtimes, node-gyp also extracted
+the matching local headers from a tarball using the overridden tar
+dependency. The extracted node.h matched the input byte for byte.
+The offline installation check verifies the tar version inside the
+installed package. This matters because a consuming project does not
+inherit the SDK's root npm overrides.
+
 ## Initial audit findings
 
 | Finding | Fix and evidence |

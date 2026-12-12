@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Trade History Controller
  *
@@ -190,7 +191,7 @@ export class TradeHistoryController extends BaseController<TradeHistoryModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `TRADE_HISTORY:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `TRADE_HISTORY:find-all:${JSON.stringify(options)}:${scope(this.manager).version('TRADE_HISTORY')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);
@@ -452,21 +453,17 @@ export class TradeHistoryController extends BaseController<TradeHistoryModel> {
         this.ensureInitialized();
 
         try {
-            const [
-                totalResult, successResult, failResult,
-                valueResult, deliveryResult,
-                factionResult
-            ] = await Promise.all([
-                this.executeQuery('SELECT COUNT(*) AS "cnt" FROM TRADE_HISTORY', []),
-                this.executeQuery('SELECT COUNT(*) AS "cnt" FROM TRADE_HISTORY WHERE SUCCESS = TRUE', []),
-                this.executeQuery('SELECT COUNT(*) AS "cnt" FROM TRADE_HISTORY WHERE SUCCESS = FALSE', []),
-                this.executeQuery('SELECT SUM(TOTAL_COST) AS "total" FROM TRADE_HISTORY', []),
-                this.executeQuery('SELECT SUM(DELIVERY_COST) AS "total" FROM TRADE_HISTORY', []),
+            const [totals, factionResult] = await Promise.all([
+                this.executeQuery(`SELECT COUNT(*) AS "cnt",
+                    COUNT(CASE WHEN SUCCESS = TRUE THEN 1 END) AS "successCount",
+                    COUNT(CASE WHEN SUCCESS = FALSE THEN 1 END) AS "failureCount",
+                    SUM(TOTAL_COST) AS "total", SUM(DELIVERY_COST) AS "delivery"
+                    FROM TRADE_HISTORY`, []),
                 this.executeQuery('SELECT FROM_FACTION_ID AS "fid", COUNT(*) AS "cnt", SUM(TOTAL_COST) AS "val" FROM TRADE_HISTORY GROUP BY FROM_FACTION_ID ORDER BY "cnt" DESC LIMIT 5', [])
             ]);
 
-            const total = Number(totalResult[0]?.cnt ?? 0);
-            const totalValue = Number(valueResult[0]?.total ?? 0);
+            const total = Number(totals[0]?.cnt ?? 0);
+            const totalValue = Number(totals[0]?.total ?? 0);
 
             const topFactions = factionResult.map((r: any) => ({
                 factionId: Number(r.fid),
@@ -476,10 +473,10 @@ export class TradeHistoryController extends BaseController<TradeHistoryModel> {
 
             return {
                 totalTransactions: total,
-                successfulTransactions: Number(successResult[0]?.cnt ?? 0),
-                failedTransactions: Number(failResult[0]?.cnt ?? 0),
+                successfulTransactions: Number(totals[0]?.successCount ?? 0),
+                failedTransactions: Number(totals[0]?.failureCount ?? 0),
                 totalValue,
-                totalDeliveryCost: Number(deliveryResult[0]?.total ?? 0),
+                totalDeliveryCost: Number(totals[0]?.delivery ?? 0),
                 averageTransactionValue: total > 0 ? totalValue / total : 0,
                 topFactions
             };

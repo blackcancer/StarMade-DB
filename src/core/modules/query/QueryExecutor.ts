@@ -1,3 +1,5 @@
+import {scope,dependency,publish} from '../../CacheScope.js';
+import { serialize } from 'node:v8';
 import { createHash, randomUUID } from 'node:crypto';
 /**
  * QueryExecutor Module
@@ -44,8 +46,14 @@ import {
  * Query execution configuration
  */
 export interface QueryExecutionConfig {
+    /** Use bounded JVM blocks for ordinary reads when supported. Streams already use blocks. */
+    batchRows?: boolean;
+    /** Preserve nullable primitives and return DECIMAL/NUMERIC as text. */
+    exactValues?: boolean;
     /** Query timeout in milliseconds */
     timeoutMs?: number;
+    /** Additional deterministic SQL functions audited by the caller for this read. */
+    cacheFunctions?: readonly string[];
     /** Enable query result caching */
     enableCaching?: boolean;
     /** Cache TTL for this query (overrides default) */
@@ -58,6 +66,20 @@ export interface QueryExecutionConfig {
     context?: Record<string, any>;
     /** Connection preference (auto, read-only, read-write) */
     connectionMode?: 'auto' | 'read-only' | 'read-write';
+}
+
+/** Cursor controls scoped to one streaming request. */
+export interface StreamOptions extends QueryExecutionConfig {
+    /** Positional SQL bindings. */
+    parameters?: readonly unknown[];
+    /** Reject connections without cursor support before executing SQL. */
+    requireCursor?: boolean;
+    /** One wall-clock budget for validation, pool admission, driver work and consumer pauses. */
+    deadlineMs?: number;
+    /** Interrupt pool waits and request cancellation of an active native cursor. */
+    signal?: AbortSignal;
+    /** Maximum waiting borrowers tolerated by this request. */
+    maxQueue?: number;
 }
 
 /**
@@ -78,6 +100,8 @@ export interface QueryExecutionResult extends JDBCQueryResult {
         queryHash: string;
         /** Row count (for non-SELECT queries) */
         affectedRows?: number;
+        /** Streaming delivery path, omitted on regular reads. */
+        source?: 'cursor' | 'materialized';
         /** Execution plan (if available) */
         executionPlan?: string;
     };
@@ -235,8 +259,17 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
     // Internal state
     /** Invalidation epoch preventing in-flight reads from repopulating an obsolete cache. */
     private cacheGeneration = 0;
+    /** Aggregate outcomes for this executor, independent of result and query contents. */
+    private readonly decisions = {hits:0,misses:0,bypasses:0,expired:0,admitted:0,evicted:0,invalidations:0};
     /** Cached query results indexed by exact SQL and result options. */
     private queryCache = new Map<string, QueryCacheEntry>();
+    /** Estimated resident bytes, updated on every insertion and removal. */
+    private residentBytes = 0;
+    /** Total failed calls, independent of bounded tracking history. */
+    private failures = 0;
+    /** Cache hits since initialization, including entries since evicted. */
+    private hits = 0;
+
     /** Tracked query execution records. */
     private queryTracking = new Map<string, QueryTrackingEntry>();
     /** In-flight executions indexed by a unique invocation identifier. */
@@ -354,6 +387,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             }
 
             // Clear caches and tracking
+            this.residentBytes = this.failures = this.hits = 0;
             this.queryCache.clear();
             this.queryTracking.clear();
             this.activeQueries.clear();
@@ -413,7 +447,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         }
 
         const executionConfig = { ...this.config, ...config };
-        const queryHash = this.generateQueryHash(JSON.stringify([sql, executionConfig.maxResultSize]));
+        const queryHash = this.generateQueryHash(JSON.stringify([sql, executionConfig.maxResultSize, Boolean(executionConfig.exactValues),scope(this.manager).version(dependency(sql))]));
         const executionId = randomUUID();
         const cacheGeneration = this.cacheGeneration;
         const startTime = Date.now();
@@ -439,14 +473,16 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             this.activeQueries.add(executionId);
 
             // Check cache first (if enabled)
-            if (executionConfig.enableCaching && this.canCacheQuery(sql)) {
+            const eligible = executionConfig.enableCaching && this.canCacheQuery(sql, executionConfig.cacheFunctions);
+            if (!eligible) this.decisions.bypasses++;
+            if (eligible) {
                 const cachedResult = this.getCachedResult(sql, queryHash);
                 if (cachedResult) {
                     this.activeQueries.delete(executionId);
                     this.updateQueryStats(sql, queryHash, Date.now() - startTime, true);
                     
                     return {
-                        ...cachedResult.result,
+                        ...structuredClone(cachedResult.result),
                         metadata: {
                             executionTime: Date.now() - startTime,
                             fromCache: true,
@@ -459,11 +495,11 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             }
 
             // Execute query
-            const result = await this.executeWithCacheInvalidation(sql, () => this.executeQueryInternal(sql, executionConfig));
+            const result = await this.executeWithCacheInvalidation(sql, () => this.executeQueryInternal(sql, executionConfig),false);
             const executionTime = Date.now() - startTime;
 
             // Cache result if applicable
-            if (cacheGeneration === this.cacheGeneration && executionConfig.enableCaching && this.canCacheQuery(sql) && this.shouldCacheResult(result)) {
+            if (cacheGeneration === this.cacheGeneration && eligible && this.shouldCacheResult(result)) {
                 this.cacheResult(sql, queryHash, result, executionConfig.cacheTtl || executionConfig.defaultCacheTtl);
             }
 
@@ -572,7 +608,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
     public async* executeStreamingQuery(
         sql: string,
         batchSize: number = 1000,
-        config?: QueryExecutionConfig
+        config?: StreamOptions
     ): AsyncGenerator<QueryExecutionResult, void, unknown> {
         if (!this._initialized) {
             throw new ModuleNotInitializedError('QueryExecutor', 'executeStreamingQuery');
@@ -584,33 +620,54 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         if (typeof sql !== 'string' || !/^\s*(SELECT|WITH|SHOW|VALUES|TABLE|EXPLAIN)\b/i.test(sql)) {
             throw new ConfigurationError('Streaming requires a result-producing SQL statement');
         }
+        const {signal:caller,parameters = [],requireCursor,maxQueue,deadlineMs} = config ?? {};
+        if (deadlineMs !== undefined && (!Number.isSafeInteger(deadlineMs) || deadlineMs<1 || deadlineMs>2147483647))
+            throw new ConfigurationError('Invalid stream deadline');
+        const timer = deadlineMs === undefined ? undefined : AbortSignal.timeout(deadlineMs);
+        const signal = timer && caller ? AbortSignal.any([timer,caller]) : timer ?? caller;
+        const expires=deadlineMs===undefined?Infinity:performance.now()+deadlineMs;
+        /** Enforce elapsed time even while synchronous conversion delays the abort timer. */
+        const checkDeadline=()=>{
+            signal?.throwIfAborted();
+            if(performance.now()>=expires)throw new DOMException('Stream deadline exceeded','TimeoutError');
+        };
+        checkDeadline();
         await this.validateQuery(sql);
+        checkDeadline();
         const executionConfig = { ...this.config, ...config };
         if (this.activeQueries.size >= executionConfig.maxConcurrentQueries) {
             throw new ConcurrentQueryLimitError(executionConfig.maxConcurrentQueries, this.activeQueries.size);
         }
         const executionId = randomUUID();
-        const queryHash = this.generateQueryHash(JSON.stringify([sql, executionConfig.maxResultSize]));
+        const queryHash = this.generateQueryHash(JSON.stringify([sql, executionConfig.maxResultSize, Boolean(executionConfig.exactValues)]));
         const start = Date.now();
         this.activeQueries.add(executionId);
         let connection: JDBCConnection | undefined;
         let rowCount = 0;
         try {
-            connection = await this.getConnection(executionConfig.connectionMode);
+            connection = await this.getConnection(executionConfig.connectionMode,{signal,maxQueue});
+            checkDeadline();
+            if (requireCursor && !connection.stream) throw new ConfigurationError('This connection has no cursor');
             const options = {
                 timeoutMs: executionConfig.timeoutMs ?? executionConfig.defaultTimeoutMs,
-                maxRows: executionConfig.maxResultSize
+                maxRows: executionConfig.maxResultSize,
+                ...(signal ? {signal} : {}),
+                ...(parameters.length ? {parameters} : {}),
+                ...(executionConfig.exactValues ? {exactValues: true} : {})
             };
             const batches = connection.stream
                 ? connection.stream(sql, batchSize, options)
-                : this.sliceResult(await connection.execute(sql, [], options), batchSize, options.maxRows);
+                : this.sliceResult(await connection.execute(sql, [...parameters], options), batchSize, options.maxRows);
             for await (const batch of batches) {
+                checkDeadline();
                 rowCount += batch.rows.length;
                 yield {
                     ...batch,
-                    metadata: { executionTime: Date.now() - start, fromCache: false, queryHash, affectedRows: batch.rows.length }
+                    metadata: { source:connection.stream ? 'cursor' : 'materialized', executionTime: Date.now() - start, fromCache: false, queryHash, affectedRows: batch.rows.length }
                 };
+                checkDeadline();
             }
+            checkDeadline();
             const elapsed = Date.now() - start;
             this.updateQueryStats(sql, queryHash, elapsed, false);
             this.emit(QueryEvent.QUERY_COMPLETED, {
@@ -618,6 +675,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             });
         } catch (error) {
             this.updateQueryStats(sql, queryHash, Date.now() - start, false, true);
+            checkDeadline();
             if (error instanceof HSQLDBError) throw error;
             throw createErrorFromJDBC(sql, error);
         } finally {
@@ -873,7 +931,9 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         try {
             const result = await connection.execute(sql, [], {
                 timeoutMs: config.timeoutMs ?? config.defaultTimeoutMs,
-                maxRows: config.maxResultSize
+                maxRows: config.maxResultSize,
+                ...(config.exactValues ? {exactValues: true} : {}),
+                ...(config.batchRows ? {batchRows: true} : {})
             });
 
             // Check result size limits
@@ -897,14 +957,14 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
     /**
      * Get database connection
      */
-    private async getConnection(mode?: 'auto' | 'read-only' | 'read-write'): Promise<JDBCConnection> {
+    private async getConnection(mode?: 'auto' | 'read-only' | 'read-write', admission?: Pick<StreamOptions,'signal'|'maxQueue'>): Promise<JDBCConnection> {
         if (!this.connectionManager) {
             throw new HSQLDBError('ConnectionManager not available', 'CONNECTION_MANAGER_UNAVAILABLE');
         }
 
         // For now, use default connection acquisition
         // In future, we could implement read-only vs read-write preference
-        return await this.connectionManager.getConnection();
+        return await this.connectionManager.getConnection(admission && {...admission,owner:'cursor'});
     }
 
     /**
@@ -923,41 +983,38 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
     // =============================================================================
 
     /**
-     * Invalidate reads before and after potentially mutating SQL, including failed writes.
+     * Invalidate dependent reads after successful mutations.
      * @param sql Statement used to conservatively identify read-only operations.
      * @param execute Operation that owns execution and connection release.
      * @returns The operation result with its original error preserved on failure.
      */
-    private async executeWithCacheInvalidation<T>(sql: string, execute: () => Promise<T>): Promise<T> {
+    private async executeWithCacheInvalidation<T>(sql: string, execute: () => Promise<T>, delegated=true): Promise<T> {
         const mutates = !/^\s*(SELECT|VALUES|TABLE|SHOW|EXPLAIN)\b/i.test(sql);
-        if (mutates) this.clearCache();
-        try { return await execute(); }
-        finally { if (mutates) this.clearCache(); }
+        const result=await execute();
+        if(mutates){
+            if(!delegated)publish(this.manager,sql);
+            if(!this.manager)this.clearCache();
+        }
+        return result;
     }
 
     /**
      * Check if query can be cached
      */
-    private canCacheQuery(sql: string): boolean {
-        const trimmedSql = sql.trim().toUpperCase();
-        
-        // Only cache SELECT queries
-        if (!trimmedSql.startsWith('SELECT')) {
-            return false;
+    private canCacheQuery(sql: string, extra: readonly string[] = []): boolean {
+        if (!/^\s*SELECT\b/i.test(sql) || /--|\/\*|;|"/.test(sql)) return false;
+        if (/\b(?:CURRENT(?:_[A-Z_]+)?|LOCALTIME(?:STAMP)?|SESSION_USER|SYSTEM_USER|USER|SYSDATE|SYSTIMESTAMP|TODAY|NOW|RAND|RANDOM|UUID|IDENTITY|SESSION_ID|ROWNUM)\b|\bNEXT\s+VALUE\s+FOR\b|\bFOR\s+UPDATE\b/i.test(sql)) return false;
+        for (const match of sql.matchAll(/([\w$]+)\s*\(/g)) {
+            const name=match[1].toUpperCase();
+            if (!/^(?:SELECT|IN|WHERE|AND|OR|NOT|EXISTS|VALUES|FROM|AS|COUNT|MIN|MAX|AVG|SUM|COALESCE|CAST|LOWER|UPPER|ABS)$/.test(name)
+                && !extra.includes(name)) return false;
         }
+        return true;
+    }
 
-        // Don't cache queries with functions that return current time/random values
-        const nonCacheablePatterns = [
-            /CURRENT_TIMESTAMP/i,
-            /CURRENT_TIME/i,
-            /CURRENT_DATE/i,
-            /NOW\(\)/i,
-            /RAND\(\)/i,
-            /RANDOM\(\)/i,
-            /UUID\(\)/i
-        ];
-
-        return !nonCacheablePatterns.some(pattern => pattern.test(sql));
+    /** Explain cumulative query-cache decisions without disclosing keys, SQL or values. */
+    public cacheDecisions() {
+        return {...this.decisions,resident:this.queryCache.size,bytes:this.residentBytes};
     }
 
     /**
@@ -981,6 +1038,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         const cacheEntry = this.queryCache.get(queryHash);
         
         if (!cacheEntry) {
+            this.decisions.misses++;
             return null;
         }
 
@@ -989,12 +1047,18 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         const age = now - cacheEntry.timestamp.getTime();
         
         if (age > cacheEntry.ttl) {
+            this.decisions.expired++;
+            this.decisions.misses++;
+            this.residentBytes -= cacheEntry.sizeBytes;
             this.queryCache.delete(queryHash);
             return null;
         }
 
         // Update hit count
+        this.decisions.hits++;
         cacheEntry.hitCount++;
+        this.queryCache.delete(queryHash);
+        this.queryCache.set(queryHash,cacheEntry);
         
         return cacheEntry;
     }
@@ -1011,7 +1075,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         const sizeBytes = this.estimateResultSize(result);
         
         const cacheEntry: QueryCacheEntry = {
-            result: { ...result },
+            result: structuredClone(result),
             timestamp: new Date(),
             ttl,
             queryHash,
@@ -1019,30 +1083,30 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             sizeBytes
         };
 
+        this.residentBytes += sizeBytes - (this.queryCache.get(queryHash)?.sizeBytes ?? 0);
+        this.queryCache.delete(queryHash);
+        this.decisions.admitted++;
         this.queryCache.set(queryHash, cacheEntry);
 
         // Enforce cache size limits
-        this.enforeCacheLimits();
+        this.enforceCacheLimits();
     }
 
     /**
      * Enforce cache size limits
      */
-    private enforeCacheLimits(): void {
-        const totalSize = Array.from(this.queryCache.values())
-            .reduce((sum, entry) => sum + entry.sizeBytes, 0);
-
+    private enforceCacheLimits(): void {
+        const totalSize = this.residentBytes;
         if (totalSize > this.config.maxCacheSize) {
-            // Remove oldest entries
-            const entries = Array.from(this.queryCache.entries())
-                .sort((a, b) => a[1].timestamp.getTime() - b[1].timestamp.getTime());
-
+            const entries = this.queryCache.entries();
             let removedSize = 0;
             const targetRemoval = totalSize - this.config.maxCacheSize * 0.8; // Remove to 80% capacity
 
             for (const [key, entry] of entries) {
                 this.queryCache.delete(key);
+                this.decisions.evicted++;
                 removedSize += entry.sizeBytes;
+                this.residentBytes -= entry.sizeBytes;
                 
                 if (removedSize >= targetRemoval) {
                     break;
@@ -1093,13 +1157,16 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             return 100; // Base size
         }
 
-        // Rough estimation based on row count and average row size
-        const sampleRow = result.rows[0];
-        const avgRowSize = Array.isArray(sampleRow) 
-            ? sampleRow.reduce((sum, cell) => sum + (String(cell).length * 2), 0)
-            : 100;
-
-        return result.rows.length * avgRowSize + 1000; // Add overhead
+        let size = 1000;
+        for (const row of result.rows) {
+            if (!Array.isArray(row)) size += 100;
+            else for (const cell of row) {
+                if (ArrayBuffer.isView(cell)) size += cell.byteLength;
+                else if (cell instanceof Map) size += serialize(cell).byteLength;
+                else size += String(cell).length * 2;
+            }
+        }
+        return size;
     }
 
     /**
@@ -1118,9 +1185,8 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         this.queryStats.averageExecutionTime = this.queryStats.totalExecutionTime / this.queryStats.totalExecuted;
 
         // Update cache hit ratio
-        const cacheHits = Array.from(this.queryCache.values())
-            .reduce((sum, entry) => sum + entry.hitCount, 0);
-        this.queryStats.cacheHitRatio = cacheHits / Math.max(this.queryStats.totalExecuted, 1);
+        if (fromCache) this.hits++;
+        this.queryStats.cacheHitRatio = this.hits / this.queryStats.totalExecuted;
 
         // Update tracking entry
         let tracking = this.queryTracking.get(queryHash);
@@ -1135,8 +1201,10 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
                 lastSeen: new Date(),
                 errorCount: 0
             };
-            this.queryTracking.set(queryHash, tracking);
         }
+        this.queryTracking.delete(queryHash);
+        this.queryTracking.set(queryHash,tracking);
+        if (this.queryTracking.size > 1000) this.queryTracking.delete(this.queryTracking.keys().next().value!);
 
         tracking.executionCount++;
         tracking.totalTime += executionTime;
@@ -1145,6 +1213,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
 
         if (isError) {
             tracking.errorCount++;
+            this.failures++;
         }
 
         // Update slowest queries
@@ -1154,9 +1223,7 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         this.updateFrequentQueries();
         
         // Update error rate
-        const totalErrors = Array.from(this.queryTracking.values())
-            .reduce((sum, entry) => sum + entry.errorCount, 0);
-        this.queryStats.errorRate = totalErrors / Math.max(this.queryStats.totalExecuted, 1) * 100;
+        this.queryStats.errorRate = this.failures / this.queryStats.totalExecuted * 100;
     }
 
     /**
@@ -1212,6 +1279,8 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
             const age = now - entry.timestamp.getTime();
             if (age > entry.ttl) {
                 this.queryCache.delete(key);
+                this.residentBytes -= entry.sizeBytes;
+                this.decisions.expired++;
                 expiredCount++;
             }
         }
@@ -1272,7 +1341,9 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
      * Clear query cache
      */
     public clearCache(): void {
+        this.decisions.invalidations++;
         this.cacheGeneration++;
+        this.residentBytes = 0;
         const size = this.queryCache.size;
         this.queryCache.clear();
         
@@ -1303,12 +1374,12 @@ export class QueryExecutor implements BaseModule, ModuleEventEmitter<ModuleEvent
         }));
 
         const totalSize = entries.reduce((sum, entry) => sum + entry.size, 0);
-        const totalHits = entries.reduce((sum, entry) => sum + entry.hitCount, 0);
+
 
         return {
             size: this.queryCache.size,
             totalSize,
-            hitRatio: totalHits / Math.max(this.queryStats.totalExecuted, 1),
+            hitRatio: this.queryStats.cacheHitRatio,
             entries
         };
     }

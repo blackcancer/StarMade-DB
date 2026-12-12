@@ -1,0 +1,122 @@
+name: Compare SDK benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: StarMade-DB baseline tag or commit with the same Decoder pin
+        required: true
+        default: v2.1.0
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: StarMade-DB
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: blackcancer/StarMade-Decoder
+          ref: 969aff69732b0b1c003b2ed5ce828e12cc772989 # v2.5.0
+          path: StarMade-Decoder
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '24'
+      - name: Verify the release version and repository files
+        working-directory: StarMade-DB
+        run: node scripts/check-distribution.mjs
+      - name: Fetch and verify the public HSQLDB driver
+        run: |
+          driver="$RUNNER_TEMP/hsqldb-2.3.4.jar"
+          curl --fail --silent --show-error --retry 3 \
+            https://repo.maven.apache.org/maven2/org/hsqldb/hsqldb/2.3.4/hsqldb-2.3.4.jar \
+            --output "$driver"
+          printf '05d9db29e690dc84d4d359690a55eddd7cbbcc245334bccc9cc0d380e969f837  %s\n' "$driver" | sha256sum --check
+          printf 'HSQLDB_JAR=%s\n' "$driver" >> "$GITHUB_ENV"
+          printf 'LD_LIBRARY_PATH=%s/lib/server:%s/lib\n' "$JAVA_HOME" "$JAVA_HOME" >> "$GITHUB_ENV"
+      - name: Build Decoder 2.5.0
+        working-directory: StarMade-Decoder
+        run: |
+          npm ci --no-audit
+          npm run build
+      - name: Install StarMade-DB
+        working-directory: StarMade-DB
+        run: npm ci --no-audit
+      - name: Verify installed Decoder revision
+        working-directory: StarMade-DB
+        run: node scripts/decoder-provenance.mjs
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: baseline
+          ref: ${{ inputs.baseline }}
+          persist-credentials: false
+      - name: Install baseline
+        working-directory: baseline
+        run: npm ci --no-audit
+      - name: Run both builds with the candidate harness
+        working-directory: StarMade-DB
+        run: |
+          mkdir ../measurements
+          node -p "JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,cpu:require('node:os').cpus()[0].model})" > ../measurements/environment.json
+          java -version 2> ../measurements/java.txt
+          git rev-parse HEAD > ../measurements/candidate.sha
+          git -C ../baseline rev-parse HEAD > ../measurements/base.sha
+          git -C ../StarMade-Decoder rev-parse HEAD > ../measurements/decoder.sha
+          sha256sum "$HSQLDB_JAR" > ../measurements/driver.sha
+          node scripts/decoder-provenance.mjs 2> ../measurements/decoder.json
+          (cd ../baseline && node ../StarMade-DB/scripts/decoder-provenance.mjs) 2> ../measurements/base-decoder.json
+          node tools/benchmark-jdbc.mjs ../baseline > ../measurements/base.jsonl
+          node tools/benchmark-jdbc.mjs . > ../measurements/candidate.jsonl
+          node tools/verify-extended.mjs > ../measurements/extended-checks.json
+          node tools/verify-projections.mjs > ../measurements/projection-checks.json
+          node tools/verify-generated.mjs > ../measurements/generated.jsonl
+          node tools/benchmark-inserts.mjs > ../measurements/inserts.jsonl
+          node tools/benchmark-extended.mjs . > ../measurements/extended.jsonl
+          node --expose-gc tools/benchmark-cache-memory.mjs > ../measurements/cache-memory.jsonl
+          node tools/benchmark-report.mjs eager > ../measurements/report-eager.json
+          node tools/benchmark-report.mjs incremental > ../measurements/report-incremental.json
+          node tools/benchmark-handles.mjs > ../measurements/handles.json
+          node tools/benchmark-profiles.mjs > ../measurements/profiles.jsonl
+          node tools/benchmark-sinks.mjs > ../measurements/sinks.jsonl
+          node tools/benchmark-imports.mjs > ../measurements/imports.jsonl
+          node tools/benchmark-write-shapes.mjs > ../measurements/write-shapes.jsonl
+          node tools/benchmark-bound.mjs > ../measurements/bound.jsonl
+          node tools/benchmark-adopted.mjs > ../measurements/adopted.jsonl
+          node tools/benchmark-health.mjs > ../measurements/health.jsonl
+          node tools/benchmark-window.mjs > ../measurements/window.jsonl
+          node tools/benchmark-admission.mjs > ../measurements/admission.jsonl
+          node tools/benchmark-worker.mjs > ../measurements/worker.jsonl
+          node tools/benchmark-blueprint.mjs > ../measurements/blueprint.jsonl
+          node tools/benchmark-plans.mjs > ../measurements/plans.jsonl
+          node tools/benchmark-traversal.mjs > ../measurements/traversal.jsonl
+          node tools/benchmark-pool.mjs > ../measurements/pool.jsonl
+          node tools/benchmark-bridge.mjs > ../measurements/bridge.jsonl
+          TZ=UTC node tools/benchmark-time.mjs > ../measurements/time-utc.jsonl
+          TZ=Europe/Paris node tools/benchmark-time.mjs > ../measurements/time-paris.jsonl
+          node tools/benchmark-atomic.mjs > ../measurements/atomic.jsonl
+          node tools/benchmark-blocks.mjs > ../measurements/blocks.jsonl
+          node tools/benchmark-relations.mjs > ../measurements/relations.jsonl
+          node tools/benchmark-exit.mjs > ../measurements/exit.jsonl
+          node tools/benchmark-documents.mjs > ../measurements/documents.json
+          node tools/benchmark-binary.mjs > ../measurements/binary.json
+          node tools/benchmark-catalog.mjs > ../measurements/catalog.jsonl
+          node scripts/check-benchmarks.mjs ../measurements/base.jsonl ../measurements/candidate.jsonl
+          node scripts/compare-benchmarks.mjs ../measurements/base.jsonl ../measurements/candidate.jsonl >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: sdk-benchmark
+          path: measurements/
+          if-no-files-found: error
+          retention-days: 14

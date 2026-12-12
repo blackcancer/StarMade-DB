@@ -107,6 +107,21 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
     /** Controller name attached to logging and diagnostics. */
     protected controllerName = 'IdGenTableController';
 
+    /** Remember an unsupported SQL dialect across both allocation paths on this controller. */
+    private unsupportedReturning = false;
+
+    /** Only fall back after a rejected SQL form. Never replay an indeterminate write. */
+    private rejectReturning(error: unknown): void {
+        if (!/unexpected token:? RETURNING|RETURNING is unsupported/i.test(String(error))) throw error;
+        this.unsupportedReturning = true;
+    }
+
+    /** Reject inexact arithmetic before writing through the number-based API. */
+    private safeCounter(value:number): number {
+        if (!Number.isSafeInteger(value)) throw new ValidationError('counter',value,'Expected a safe integer');
+        return value;
+    }
+
     /**
      * Create a new ID generator controller
      */
@@ -133,6 +148,7 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
 
         const { startValue = 0, forceReset = false, incrementStep = 1 } = options;
 
+        this.safeCounter(startValue);
         this.logger.info('Initializing sequence', {
             operation: 'initialize-sequence',
             sequenceId,
@@ -251,45 +267,39 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
 
     /** Allocate under the per-controller queue while keeping the database's atomic guard. */
     private async allocateId(sequenceId: string): Promise<AtomicIdResult> {
-        // Try atomic SQL first (with RETURNING clause)
+        if (this.unsupportedReturning) return this.generateIdFallbackAtomic(sequenceId);
+        let result;
         try {
             const sql = `
                 UPDATE ID_GEN_TABLE 
                 SET ID_GEN = ID_GEN + 1 
-                WHERE ID = ? 
+                WHERE ID = ? AND ID_GEN < 9007199254740991
                 RETURNING ID_GEN - 1 as "generated_id", ID_GEN as "new_value"
             `;
 
-            const result = await this.executeQuery(sql, [sequenceId]);
+            result = await this.executeQuery(sql, [sequenceId]);
 
-            if (result.length === 0) {
-                throw new ValidationError(
-                    'sequenceId',
-                    sequenceId,
-                    `Sequence '${sequenceId}' not found. Initialize it first.`
-                );
-            }
-
-            const row = result[0];
-            const generatedId = this.parseNumber(row.generated_id ?? row.GENERATED_ID);
-            const newValue = this.parseNumber(row.new_value ?? row.NEW_VALUE);
-
-            this.logger.debug('ID generated atomically', {
-                operation: 'generate-id',
-                sequenceId,
-                generatedId,
-                newValue
-            });
-
-            return {
-                id: generatedId,
-                newSequenceValue: newValue,
-                sequenceId
-            };
         } catch (error) {
-            // Fallback to optimized atomic UPDATE without RETURNING
-            return await this.generateIdFallbackAtomic(sequenceId);
+            this.rejectReturning(error);
+            return this.generateIdFallbackAtomic(sequenceId);
         }
+        if (!result.length) return this.generateIdFallbackAtomic(sequenceId);
+        const row = result[0];
+        const generatedId = this.parseNumber(row.generated_id ?? row.GENERATED_ID);
+        const newValue = this.parseNumber(row.new_value ?? row.NEW_VALUE);
+
+        this.logger.debug('ID generated atomically', {
+            operation: 'generate-id',
+            sequenceId,
+            generatedId,
+            newValue
+        });
+
+        return {
+            id: generatedId,
+            newSequenceValue: newValue,
+            sequenceId
+        };
     }
 
     /**
@@ -322,8 +332,8 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
                     );
                 }
 
-                const currentValue = this.parseNumber(sequence.getIdGen());
-                const newValue = currentValue + 1;
+                const currentValue = this.safeCounter(this.parseNumber(sequence.getIdGen()));
+                const newValue = this.safeCounter(currentValue + 1);
 
                 // Try to update with WHERE clause including the current value (optimistic locking)
                 const updateSql = `UPDATE ID_GEN_TABLE SET ID_GEN = ? WHERE ID = ? AND ID_GEN = ?`;
@@ -352,6 +362,7 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
                     }
                 }
             } catch (error) {
+                if (error instanceof ValidationError && error.field === 'counter') throw error;
                 lastError = error instanceof Error ? error : new Error(String(error));
                 if (attempt < maxRetries - 1) {
                     await new Promise(resolve => setTimeout(resolve, Math.random() * 10 + 1)); // Small random delay
@@ -388,58 +399,52 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
             count
         });
 
-        // Try atomic SQL first
+        if (this.unsupportedReturning) return this.generateBatchIdsFallbackAtomic(sequenceId, options);
+        let result;
         try {
             const sql = `
                 UPDATE ID_GEN_TABLE 
                 SET ID_GEN = ID_GEN + ? 
-                WHERE ID = ? 
+                WHERE ID = ? AND ID_GEN < ${9007199254740991 - count + 1}
                 RETURNING ID_GEN - ? as "start_id", ID_GEN as "new_value"
             `;
 
-            const result = await this.executeQuery(sql, [count, sequenceId, count]);
+            result = await this.executeQuery(sql, [count, sequenceId, count]);
 
-            if (result.length === 0) {
-                throw new ValidationError(
-                    'sequenceId',
-                    sequenceId,
-                    `Sequence '${sequenceId}' not found. Initialize it first.`
-                );
-            }
-
-            const row = result[0];
-            const startId = this.parseNumber(row.start_id ?? row.START_ID);
-            const newValue = this.parseNumber(row.new_value ?? row.NEW_VALUE);
-            const endId = startId + count - 1;
-
-            const result_obj: BatchIdResult = {
-                startId,
-                endId,
-                count,
-                newSequenceValue: newValue
-            };
-
-            if (returnIds) {
-                result_obj.ids = [];
-                for (let i = startId; i <= endId; i++) {
-                    result_obj.ids.push(i);
-                }
-            }
-
-            this.logger.debug('Batch IDs generated', {
-                operation: 'generate-batch-ids',
-                sequenceId,
-                startId,
-                endId,
-                count,
-                newValue
-            });
-
-            return result_obj;
         } catch (error) {
-            // Fallback to atomic batch generation
-            return await this.generateBatchIdsFallbackAtomic(sequenceId, options);
+            this.rejectReturning(error);
+            return this.generateBatchIdsFallbackAtomic(sequenceId, options);
         }
+        if (!result.length) return this.generateBatchIdsFallbackAtomic(sequenceId, options);
+        const row = result[0];
+        const startId = this.parseNumber(row.start_id ?? row.START_ID);
+        const newValue = this.parseNumber(row.new_value ?? row.NEW_VALUE);
+        const endId = startId + count - 1;
+
+        const result_obj: BatchIdResult = {
+            startId,
+            endId,
+            count,
+            newSequenceValue: newValue
+        };
+
+        if (returnIds) {
+            result_obj.ids = [];
+            for (let i = startId; i <= endId; i++) {
+                result_obj.ids.push(i);
+            }
+        }
+
+        this.logger.debug('Batch IDs generated', {
+            operation: 'generate-batch-ids',
+            sequenceId,
+            startId,
+            endId,
+            count,
+            newValue
+        });
+
+        return result_obj;
     }
 
     /**
@@ -467,9 +472,9 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
                     );
                 }
 
-                const startId = this.parseNumber(sequence.getIdGen());
+                const startId = this.safeCounter(this.parseNumber(sequence.getIdGen()));
                 const endId = startId + count - 1;
-                const newValue = startId + count;
+                const newValue = this.safeCounter(startId + count);
 
                 // Try to update with WHERE clause including the current value (optimistic locking)
                 const updateSql = `UPDATE ID_GEN_TABLE SET ID_GEN = ? WHERE ID = ? AND ID_GEN = ?`;
@@ -509,6 +514,7 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
                     }
                 }
             } catch (error) {
+                if (error instanceof ValidationError && error.field === 'counter') throw error;
                 lastError = error instanceof Error ? error : new Error(String(error));
                 if (attempt < maxRetries - 1) {
                     await new Promise(resolve => setTimeout(resolve, Math.random() * 10 + 1));
@@ -530,7 +536,7 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
     public async resetSequence(sequenceId: string, newValue: number): Promise<IdGenTableModel> {
         this.ensureInitialized();
 
-        if (newValue < 0) {
+        if (this.safeCounter(newValue) < 0) {
             throw new ValidationError('newValue', newValue, 'New value cannot be negative');
         }
 
@@ -561,8 +567,8 @@ export class IdGenTableController extends BaseController<IdGenTableModel> {
             );
         }
 
-        const currentValue = this.parseNumber(sequence.getIdGen());
-        const newValue = currentValue + incrementBy;
+        const currentValue = this.safeCounter(this.parseNumber(sequence.getIdGen()));
+        const newValue = this.safeCounter(currentValue + this.safeCounter(incrementBy));
 
         if (newValue < 0) {
             throw new ValidationError(

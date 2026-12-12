@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview Mines Controller
  *
@@ -195,7 +196,7 @@ export class MinesController extends BaseController<MinesModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `MINES:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `MINES:find-all:${JSON.stringify(options)}:${scope(this.manager).version('MINES')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

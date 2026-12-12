@@ -9,9 +9,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Documentation
+## [2.2.0] – 2026-12-12
 
+**Requires Node.js 22.12.0 or newer.** Reinstall native dependencies
+when upgrading Node. See the [migration guide](docs/API.md#reviewing-compatibility-against-v210).
+
+### Added
+
+- Optional startup measurements, named pool profiles and recommendations from observed checkout demand.
+- Isolated read workers for immutable snapshots with revision checks, deadlines and bounded admission.
+- Grouped nullable string binding for prepared JDBC write batches.
+- Compact fleet joins and lease-local statement reuse for ordered read-only rosters.
+- Exact sector sphere queries, projection access plans and configurable buffered JDBC block sizes.
+- Offline document entry point with grouped catalogue edits, bounded file workers and detached blueprint previews.
+- Transaction-scoped table controllers, batched foreign key checks and updates grouped in input order.
+- Explicit lookup policies, cache generations shared across local APIs and detached cache reports.
+- Opt-in scheduling for ID windows, bulk reads and staggered health probes, plus a lean module profile.
+- Schema narrowing review, sanitized diagnostic reports and comparison of the loaded and selected driver hashes.
+- Projected fleet relations, directional route lists, player disambiguation, effect summaries, deferred trade items and named statistics.
+- Transaction-bound native inserts with ordered outcomes, guarded fleet patches and resumable visibility cleanup.
+- Exact model JSON conversion, per-field validation, bounded byte windows and entity inspection bundles.
+- Stream deadlines, query payload and mapping diagnostics, cache decision counters, selected CLI paths and installation summaries.
+- Byte-limited JDBC blocks, checked transaction restoration, shared atomic NPC increments and constant-time LRU updates.
+- Metadata, row-count and full table profiles with row and distinct-value limits, explicit snapshot caching and scoped invalidation.
+- Bounded serialization retries for SDK reads, checkout diagnostics, graceful draining and native cancellation events.
+- Export timing for slow consumers, performance report provenance and packaged guide examples.
+- Docking chains, fleet hierarchies, one-block prefetch and incremental JSON publication.
+- Semantic comparisons, isolated offline previews and shareable diagnostic codes.
+- Typed composite keys, reusable projections and versioned structural snapshots with column, key and index diffs.
+- Read-only snapshot lookups with shared loads, per-caller cancellation and cache counters.
+- Atomic SDK projections, NPC increments, conditional fleet renames and resumable visibility cleanup.
+- Decoder 2.5.0 geometry revisions, grouped binary reads, diagnostics, byte ranges and transactional compare-and-swap edits.
+- Offline query descriptions, positional projections, grouped counts and sums, compact fleet cards and storage usage.
+- Prepared cursors with queue admission, cancellation at batch boundaries and resumable CSV and NDJSON exports.
+- Read-only CLI table inspection, projection, pagination, export, binary metadata and limited hex views.
+- Composite and text keyset paging, filtered mixed-direction ordering, versioned cursors, typed batches and row iteration.
+- Scoped positional query budgets and diagnostics, catalog totals, bounded viewport reads and cardinality helpers.
+- Opt-in exact JDBC values, result limits for parameterized statements and block reads for regular queries.
+- Typed comparisons, ranges, literal search, nested filters, positional `selectByIds` and `page().hasMore`.
+- Decoder checkout provenance in benchmarks and CI.
+
+### Changed
+
+- Bundle Decoder 2.5.0 and run CI on Node 22.12.0 and 24 with strict engine checks.
+
+- Validate versioned JDBC blocks and preserve positional duplicate aliases in exact mode.
+- Bound query tracking, refresh cache recency on hits and count binary view bytes.
+- Remember unsupported sequence RETURNING syntax and guard unsafe counter arithmetic.
+- Resolve projection types once per result and fetch trade statistics in two queries.
+
+### Fixed
+
+- Aggregate each changed metrics bucket once per flush while preserving prior samples and percentiles.
+
+- Use java 0.18.0 for the V8 indexed getter contract on Node 24. Check offline installs and deep JDBC diagnostics on each CI runtime.
+- Reject misplaced doctor flags before checking the filesystem or loading JDBC.
+- Retry failed controller initialization and settle in-flight controllers before closing a shared scope.
+- Reject out-of-range signed grouped lookup keys before preparing SQL.
+- Isolate cached rows and metadata, preserve Buffer snapshots during previews and reject out-of-range BIGINT cursors before SQL execution.
+
+### Documentation
 - Translate the SDK, performance, schema validation, and quality guides into English.
+
+### Security
+
+- Pin tar 8.1.7 in the node-gyp dependency chain and verify the installed archive in both application layouts. See the [audit results](docs/QUALITY.md#dependency-check-12-december-2026).
 
 ## [2.1.0] – 2026-12-11
 

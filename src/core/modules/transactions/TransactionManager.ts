@@ -1,3 +1,4 @@
+import {scope} from '../../CacheScope.js';
 /**
  * Transaction Manager Module - REFACTORED VERSION
  * 
@@ -486,7 +487,7 @@ export class TransactionManager implements BaseModule {
         this.pendingTransactionIds.add(id);
         try {
             // Get connection directly from ConnectionManager
-            connection = await this.connectionManager.getConnection();
+            connection = await this.connectionManager.getConnection({owner:'transaction'});
             this.ensureCanBeginTransaction();
             previousState = await connection.getSessionState?.() ?? {autoCommit: true, readOnly: false, isolationLevel: 2};
             
@@ -534,6 +535,11 @@ export class TransactionManager implements BaseModule {
                         await connection.setTransactionIsolation(previousState!.isolationLevel);
                         await connection.setReadOnly(previousState!.readOnly);
                         await connection.setAutoCommit(previousState!.autoCommit);
+                        const restored=await connection.getSessionState?.();
+                        if(restored && (restored.autoCommit!==previousState!.autoCommit ||
+                            restored.readOnly!==previousState!.readOnly || restored.isolationLevel!==previousState!.isolationLevel)){
+                            throw new Error('JDBC session state was not restored');
+                        }
                         await this.connectionManager.releaseConnection(connection);
                     } catch (error) {
                         await (connection.discard ? connection.discard() : connection.close());
@@ -695,6 +701,7 @@ export class TransactionManager implements BaseModule {
             
             // Commit the transaction
             await internalInfo.connection.commit();
+            for(const table of internalInfo.context.affectedTables)scope(this.manager).change(table);
             
             // Update transaction info
             internalInfo.state = TransactionState.COMMITTED;

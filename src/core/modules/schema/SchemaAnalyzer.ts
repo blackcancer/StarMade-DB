@@ -1,3 +1,4 @@
+import {scope} from '../../CacheScope.js';
 ﻿/**
  * Schema Analyzer Module
  * 
@@ -516,6 +517,8 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
     /**
      * Cached whole-database schema analyses. @private Cache for analyzed schemas */
     private schemaCache: Map<string, {value: DatabaseSchema; expiresAt: number}> = new Map();
+    /** Counts belong only to the exact column array returned by this analysis. */
+    private readonly groupTotals=new WeakMap<ColumnInfo[],number>();
     /**
      * Cached per-table schema metadata. @private Cache for analyzed tables */
     private tableCache: Map<string, {value: TableInfo; expiresAt: number}> = new Map();
@@ -974,6 +977,7 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
 
             if (config.enableStatistics) {
                 const counts = await this.getTableColumnCounts(connection, tableName, columns);
+                if(counts?.length)this.groupTotals.set(columns,Number(counts[0][0]));
                 for (const [index, column] of columns.entries()) {
                     column.statistics = await this.getColumnStatistics(
                         connection, tableName, column.name, column.dataType, config, counts?.[index]);
@@ -1510,8 +1514,7 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
         try {
             // Get row count
             const countSql = `SELECT COUNT(*) FROM ${this.quoteIdentifier(tableName)}`;
-            const countResult = await connection.execute(countSql);
-            const rowCount = parseInt(countResult.rows[0][0] as string);
+            const rowCount = this.groupTotals.get(columns) ?? Number((await connection.execute(countSql)).rows[0][0]);
 
             // Estimate table size (basic calculation)
             const averageRowSize = this.estimateRowSize(columns);
@@ -1651,7 +1654,7 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
         const startTime = Date.now();
 
         // Generate cache key for this analysis
-        const cacheKey = this.generateSchemaCacheKey(config);
+        const cacheKey = this.generateSchemaCacheKey(config)+':'+scope(this.manager).version();
         
         // Try to get from advanced cache first
         if (this.cacheManager) {
@@ -2101,7 +2104,7 @@ export class SchemaAnalyzer implements BaseModule, ModuleEventEmitter<ModuleEven
         const startTime = Date.now();
         
         // Generate cache key for this table analysis
-        const cacheKey = this.generateTableCacheKey(tableName, config);
+        const cacheKey = this.generateTableCacheKey(tableName, config)+':'+scope(this.manager).version(tableName);
 
         // Try to get from advanced cache first
         if (this.cacheManager) {

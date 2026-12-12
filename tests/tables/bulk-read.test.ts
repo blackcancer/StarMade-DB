@@ -26,7 +26,7 @@ describe('Grouped lookup validation', () => {
         await assert.rejects(() => controller.findByIds([]));
         await controller.initialize({ getModule: () => undefined } as any);
         assert.deepEqual(await controller.findByIds([]), []);
-        for (const id of [Number.MAX_SAFE_INTEGER + 1, 1.5, '1.2', null, {}]) {
+        for (const id of [Number.MAX_SAFE_INTEGER + 1, 1.5, '9223372036854775808', -9223372036854775809n, '1.2', null, {}]) {
             await assert.rejects(() => controller.findByIds([id as any]), /exact integer/);
         }
         await assert.rejects(() => controller.findByIds([1]), /module not available/);

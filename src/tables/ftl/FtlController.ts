@@ -1,3 +1,4 @@
+import {scope} from '../../core/CacheScope.js';
 /**
  * @fileoverview FTL Controller
  *
@@ -188,7 +189,7 @@ export class FtlController extends BaseController<FtlModel> {
             cacheTtl = this.config.cacheTtlMs
         } = options;
 
-        const cacheKey = `FTL:find-all:${JSON.stringify(options)}`;
+        const cacheKey = `FTL:find-all:${JSON.stringify(options)}:${scope(this.manager).version('FTL')}`;
 
         if (!skipCache && this.cacheManager && this.config.enableCaching) {
             const cached = await this.cacheManager.get<Record<string, any>[]>(cacheKey);

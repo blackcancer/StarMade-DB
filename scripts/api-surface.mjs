@@ -49,6 +49,11 @@ export function publicAPI({includeInternal = false} = {}) {
                     const memberName = ts.isConstructorDeclaration(member) ? 'constructor' : member.name?.getText(source);
                     if (!memberName || (!includeInternal && memberName.startsWith('#'))) continue;
                     add(member, `${name}.${memberName}`);
+                    if (name === 'TableRows' && member.type && ts.isTypeLiteralNode(member.type)) {
+                        for (const column of member.type.members) {
+                            add(column, `${name}.${memberName}.${column.name.getText(source)}`);
+                        }
+                    }
                 }
             }
         }

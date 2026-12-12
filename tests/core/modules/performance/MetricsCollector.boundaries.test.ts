@@ -46,6 +46,31 @@ describe('Metrics collector aggregation and export boundaries',()=>{
         await c.exportData(); expect(get.callCount).to.equal(7);
         c.destroyed=false; c.config=undefined; await c.exportData(); c.startDataExport(); expect(get.callCount).to.equal(7);
     });
+    it('recomputes each affected interval once per flush and retains prior values',async()=>{
+        const c=await collector();
+        try {
+            const calculate=sinon.spy(c,'calculateBucketStatistics');
+            const timestamp=new Date('2026-01-02T12:15:00Z');
+            c.collectMetrics(Array.from({length:1000},(_,i)=>({...metric(999-i),timestamp})));
+            expect(calculate.callCount).to.equal(3);
+            for(const interval of ['minute','hour','day']){
+                const bucket=c.buckets.get(interval).get(c.getBucketKey(interval,timestamp));
+                expect(bucket.statistics).to.include({count:1000,min:0,max:999,median:500,p95:950,p99:990,average:499.5});
+            }
+            const later=new Date(timestamp.getTime()+60000);
+            c.collectMetrics([{...metric(1000),timestamp},{...metric(1001),timestamp:later}]);
+            c.flushBuffer();
+            expect(calculate.callCount).to.equal(7);
+            const minutes=c.buckets.get('minute');
+            expect(minutes.get(c.getBucketKey('minute',timestamp)).statistics).to.include({count:1001,average:500});
+            expect(minutes.get(c.getBucketKey('minute',later)).statistics).to.include({count:1,average:1001});
+            for(const interval of ['hour','day']){
+                const stats=c.buckets.get(interval).get(c.getBucketKey(interval,timestamp)).statistics;
+                expect(stats).to.include({count:1002,average:500.5});
+                expect(stats.timeRange).to.deep.equal({start:timestamp,end:later});
+            }
+        }finally{await c.destroy();}
+    });
     it('filters source and tags, evicts expired buckets, and preserves recent aggregates',async()=>{
         const c=await collector(); const now=new Date();
         c.collectMetrics([metric(10),metric(30),{...metric(99),source:'other'},{...metric(77),tags:undefined},{...metric(88),tags:['table:fleets']}]); c.flushBuffer();

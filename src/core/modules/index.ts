@@ -146,7 +146,7 @@ export { QueryExecutor } from './query/QueryExecutor.js';
 export { QueryValidator } from './query/QueryValidator.js';
 export { ParameterizedQuery } from './query/ParameterizedQuery.js';
 export type {
-    QueryExecutionConfig,
+    QueryExecutionConfig, StreamOptions,
     QueryExecutionResult,
     QueryExecutionStats,
     QueryExecutorConfig

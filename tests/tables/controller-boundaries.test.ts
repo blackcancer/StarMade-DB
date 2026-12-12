@@ -615,7 +615,21 @@ describe('Controller creation defaults',()=>{
  for(const armed of [true,false]) it('sets mine arming='+armed,async()=>{const c=isolated(MinesController);stub(c,'mineExistsById').resolves(true);const update=stub(c,'update').resolves({});await c[armed?'armMine':'disarmMine'](7);expect(update.firstCall.args).to.deep.equal([7,{ARMED:armed,ARMED_IN_SECS:-1}]);});
  it('delegates deletion of a mine by primary key',async()=>{const c=isolated(MinesController),del=stub(BaseController.prototype,'delete').resolves(true);stub(c,'mineExistsById').resolves(true);try{expect(await c.delete(7)).to.equal(true);expect(del.firstCall.args).to.deep.equal([7,{}]);}finally{del.restore();}});
  for(const method of ['incrementFleetSpawns','incrementEntitySpawns']) for(const value of [null,3]) it(method+' increments nullable stored count '+value,async()=>{
-  const c=isolated(NpcStatsController);stub(c,'findOne').resolves({get:()=>value});const update=stub(c,'update').resolves({}),key={id:7,sysX:1,sysY:2,sysZ:3};await c[method](key);expect(update.firstCall.args[1]).to.deep.equal({[method==='incrementFleetSpawns'?'FLEET_SPAWNS':'ENTITY_SPAWNS']:(value??0)+1});
+  const c=isolated(NpcStatsController), fleet=method==='incrementFleetSpawns';
+  const stored=[value,value];
+  const execute=stub().callsFake(async(sql:string,args:number[])=>{
+   if(sql.startsWith('MERGE')){
+    expect(args).to.deep.equal([7,1,2,3,fleet?1:0,fleet?0:1]);
+    const column=fleet?'FLEET_SPAWNS':'ENTITY_SPAWNS';
+    expect(sql).to.include('COALESCE(N.'+column+',0)+S.'+(fleet?'F':'E'));
+    stored[fleet?0:1]=(value??0)+1;
+   }else expect(args).to.deep.equal([7,1,2,3]);
+   return {rows:[stored]};
+  });
+  c.manager={getModule:()=>({executeTransaction:(fn:any)=>fn({execute})})};
+  const result=await c[method]({id:7,sysX:1,sysY:2,sysZ:3});
+  expect(result.get(fleet?'FLEET_SPAWNS':'ENTITY_SPAWNS')).to.equal((value??0)+1);
+  expect(execute.callCount).to.equal(2);
  });
  it('rejects a negative entity spawn count when decrements are disabled',async()=>{const c=isolated(NpcStatsController);let error:any;try{await c.update({id:7,sysX:1,sysY:2,sysZ:3},{ENTITY_SPAWNS:-1});}catch(e){error=e;}expect(error).to.be.instanceOf(ValidationError);});
 });
@@ -827,7 +841,20 @@ describe('Final controller branch variants',()=>{
  it('persists every system ownership field',async()=>{
   const c=isolated(SystemsController),model=SystemsModel.fromRow({ID:7,X:0,Y:0,Z:0,OWNER_FACTION:1,OWNER_UID:'old'});stub(c,'resolveSystem').resolves(model);const update=stub(c,'update').resolves(model);expect(await c.transferOwnership(7,'new',2,{x:1,y:2,z:3})).to.equal(model);expect(update.firstCall.args[1]).to.deep.equal({OWNER_UID:'new',OWNER_FACTION:2,OWNER_X:1,OWNER_Y:2,OWNER_Z:3});
  });
- it('computes average value for nonempty trade history',async()=>{const c=isolated(TradeHistoryController);stub(c,'executeQuery').callsFake(async(sql:any)=>sql.includes('SUM(TOTAL_COST)')?[{total:12}]:sql.includes('GROUP BY')?[]:[{cnt:3}]);expect((await c.getStatistics()).averageTransactionValue).to.equal(4);});
+ it('computes trade totals in two requests without counting unknown outcomes as failures', async () => {
+    const c = isolated(TradeHistoryController);
+    const query = stub(c, 'executeQuery').callsFake(async (sql: any) => {
+        if (sql.includes('GROUP BY')) return [{fid: 1, cnt: 3, val: 12}];
+        expect(sql).to.include('SUCCESS = TRUE').and.include('SUCCESS = FALSE');
+        return [{cnt: 3, successCount: 1, failureCount: 1, total: 12, delivery: 2}];
+    });
+    expect(await c.getStatistics()).to.deep.equal({
+        totalTransactions: 3, successfulTransactions: 1, failedTransactions: 1,
+        totalValue: 12, totalDeliveryCost: 2, averageTransactionValue: 4,
+        topFactions: [{factionId: 1, transactionCount: 3, totalValue: 12}]
+    });
+    expect(query.callCount).to.equal(2);
+ });
  it('timestamps an existing observation when no explicit time is supplied',async()=>{const c=isolated(VisibilityController);stub(c,'findOne').resolves({});const update=stub(c,'update').resolves({}),before=Date.now();await c.markAsObserved(7,1,2,3);expect(update.firstCall.args[1].TIMESTAMP).to.be.within(before,Date.now());});
 });
 

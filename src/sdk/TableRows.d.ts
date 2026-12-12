@@ -356,3 +356,38 @@ export interface TableRows {
         ID_GEN: string;
     };
 }
+/** Primary keys indexed by SDK table name. */
+export interface TableKeys {
+    /** Complete primary key for ENTITIES. */
+    ENTITIES: Pick<TableRows['ENTITIES'], "ID">;
+    /** Complete primary key for PLAYERS. */
+    PLAYERS: Pick<TableRows['PLAYERS'], "ID">;
+    /** Complete primary key for SECTORS. */
+    SECTORS: Pick<TableRows['SECTORS'], "ID">;
+    /** Complete primary key for SYSTEMS. */
+    SYSTEMS: Pick<TableRows['SYSTEMS'], "ID">;
+    /** Complete primary key for FLEETS. */
+    FLEETS: Pick<TableRows['FLEETS'], "ID">;
+    /** Complete primary key for FLEET_MEMBERS. */
+    FLEET_MEMBERS: Pick<TableRows['FLEET_MEMBERS'], "ID">;
+    /** Complete primary key for TRADE_NODES. */
+    TRADE_NODES: Pick<TableRows['TRADE_NODES'], "ID">;
+    /** Complete primary key for EFFECTS. */
+    EFFECTS: Pick<TableRows['EFFECTS'], "ID">;
+    /** Complete primary key for FTL. */
+    FTL: Pick<TableRows['FTL'], "ID">;
+    /** Complete primary key for MINES. */
+    MINES: Pick<TableRows['MINES'], "ID">;
+    /** Complete primary key for NPC_STATS. */
+    NPC_STATS: Pick<TableRows['NPC_STATS'], "ID" | "SYS_X" | "SYS_Y" | "SYS_Z">;
+    /** Complete primary key for PLAYER_MESSAGES. */
+    PLAYER_MESSAGES: Pick<TableRows['PLAYER_MESSAGES'], "ID">;
+    /** Complete primary key for TRADE_HISTORY. */
+    TRADE_HISTORY: Pick<TableRows['TRADE_HISTORY'], "ID">;
+    /** Complete primary key for VISIBILITY. */
+    VISIBILITY: Pick<TableRows['VISIBILITY'], "ID" | "X" | "Y" | "Z">;
+    /** Complete primary key for SECTORS_ITEMS. */
+    SECTORS_ITEMS: Pick<TableRows['SECTORS_ITEMS'], "ID">;
+    /** Complete primary key for ID_GEN_TABLE. */
+    ID_GEN_TABLE: Pick<TableRows['ID_GEN_TABLE'], "ID">;
+}

@@ -41,9 +41,21 @@ describe('SDK developer workflow', function () {
 
     it('selects and resumes precisely, rejecting invalid runtime query shapes', async () => {
         await StarMadeDB.withDatabase(world.config, async db => {
+            const ids = ['9007199254740993', '1', '9007199254740993'];
+            const found = await db.selectByIds('ENTITIES', ['UID'], ids);
+            assert.deepEqual(found, [{UID:'fixture-escort'}, null, {UID:'fixture-escort'}]);
+            assert.notEqual(found[0], found[2]);
+            assert.deepEqual(await db.selectByIds('ENTITIES', ['ID'], [...Array.from({length:100}, (_, i) => i+100), ids[0]]),
+                [...Array(100).fill(null), {ID:ids[0]}]);
+            assert.deepEqual(await db.selectByIds('ENTITIES', ['ID'], []), []);
+            await assert.rejects(() => db.selectByIds('ID_GEN_TABLE', ['ID'], [1]));
+            await assert.rejects(() => db.selectByIds('VISIBILITY', ['ID'], []));
+            await assert.rejects(() => db.selectByIds('ENTITIES', ['ID'], [Number.MAX_SAFE_INTEGER+1]));
             const first = await db.page('ENTITIES', ['UID'], { limit: 1 });
+            assert.equal(first.hasMore, true);
             assert.deepEqual(first.rows.map(row => row.UID), ['fixture-flagship']);
             const next = await db.page('ENTITIES', ['ID', 'UID'], { limit: 1, cursor: first.nextCursor });
+            assert.equal(next.hasMore, false);
             assert.deepEqual(next.rows, [{ID: '9007199254740993', UID: 'fixture-escort'}]);
             assert.equal(next.nextCursor, undefined);
             const selected = await db.selectWithDiagnostics('FLEETS', ['ID', 'COMMAND'], {where: {COMMAND: null, ID: '1'}, orderBy: 'ID', direction: 'DESC'});
@@ -57,14 +69,63 @@ describe('SDK developer workflow', function () {
             await assert.rejects(() => db.select('ENTITIES', ['ID'], { direction: 'bad' as never }));
             for (const limit of [0, 1001, 1.5]) await assert.rejects(() => db.select('ENTITIES', ['ID'], {limit}));
             await assert.rejects(() => db.page('ENTITIES', ['ID'], {cursor: 'FLEETS:1'}));
-            await assert.rejects(() => db.page('ID_GEN_TABLE', ['ID']));
+            for (const cursor of ['ENTITIES:9223372036854775808', 'ENTITIES:-9223372036854775809']) {
+                await assert.rejects(() => db.page('ENTITIES', ['ID'], {cursor}), /signed 64-bit/);
+            }
+            for (const cursor of ['ENTITIES:9223372036854775807', 'ENTITIES:-9223372036854775808']) {
+                await db.page('ENTITIES', ['ID'], {cursor});
+            }
+            assert.deepEqual((await db.page('ID_GEN_TABLE', ['ID'])).rows, []);
             assert.ok((await db.schemaDiff('FLEETS')).some(change => change.column === 'MISSION_STRING'));
+        });
+    });
+
+    it('checks boolean filters against an independent SQL projection', async () => {
+        await StarMadeDB.withDatabase({starmadeDir:'./tests/sandbox',worldName:'test_world',
+            logging:{level:'error',enableConsole:false,enableFile:false}}, async db => {
+            const rows = await db.select('ENTITIES', ['ID'], {filter:{column:'TOUCHED',op:'eq',value:false}, orderBy:'ID',limit:10});
+            const expected = await db.queries.executeQuery('SELECT ID FROM ENTITIES WHERE TOUCHED = FALSE ORDER BY ID LIMIT 10');
+            assert.deepEqual(rows, expected.rows.map(([ID]) => ({ID})));
+        });
+    });
+
+    it('binds typed filters with literal escaping, groups and guarded budgets', async () => {
+        await StarMadeDB.withDatabase(world.config, async db => {
+            const select = (filter:any) => db.select('ENTITIES', ['UID'], {filter, orderBy:'ID'});
+            const expected = [{UID:'fixture-escort'}];
+            const byId = {column:'ID', op:'in', values:['9007199254740993']};
+            assert.deepEqual(await select(byId), expected);
+            assert.equal((await select({column:'X', op:'gte',value:-2147483647})).length, 2);
+            await assert.rejects(() => select({column:'TOUCHED',op:'eq',value:'false'}));
+            await assert.rejects(() => select({all:Array(100).fill({...byId,values:[]})}));
+            assert.deepEqual(await select({all:[byId, {any:[{column:'UID',op:'prefix',value:'fix'}, byId]}]}),expected);
+            assert.deepEqual(await select({column:'UID',op:'contains',value:'ESC',ignoreCase:true}),expected);
+            for (const value of ['%', '_', '!', "' OR TRUE --", 'ESC']) {
+                assert.deepEqual(await select({column:'UID',op:'contains',value}),[]);
+            }
+            assert.deepEqual(await select({column:'ID',op:'between',lower:'11',upper:'9007199254740993'}),expected);
+            assert.deepEqual(await select({...byId,values:[]}),[]);
+            for (const op of ['gt','gte','lt','lte','ne','eq']) {
+                const value = ['gt','gte','ne'].includes(op) ? '20' : '9007199254740993';
+                const rows = await select({column:'ID',op,value});
+                assert.equal(rows.length, op === 'lte' || op === 'ne' ? 2 : 1);
+            }
+            for (const bad of [{all:[]},{any:[]},{...byId,values:Array(100).fill('1')},
+                {...byId,column:'BAD'}, {...byId,op:'bad'}, {...byId,values:[null]},
+                {column:'ID',op:'between',lower:null,upper:'5'}, {column:'ID',op:'prefix',value:'1'},
+                {column:'ID',op:'eq',value:1}, {column:'UID',op:'contains',value:0},
+                Array.from({length:10}).reduce<any>(child => ({all:[child]}),byId)]) {
+                await assert.rejects(() => select(bad));
+            }
         });
     });
 
     it('shows a real binary edit on a copy and keeps the original files intact', async () => {
         const index = join(world.config.starmadeDir, 'server-database', world.config.worldName, 'index');
         await rm(join(index, '.log'), {force:true});
+        const unchanged = await previewWrite(world.config, async () => new Map([[1, Buffer.from([1, 2])]]), async () => {});
+        assert.equal(unchanged.changed, false);
+        assert.ok(Buffer.isBuffer(unchanged.before.get(1)));
         const source = await readFile(join(index, '.script'));
         const observe = (db: StarMadeDB) => db.select('FLEETS', ['ID', 'COMMAND'], {where:{ID:'1'}});
         const bytes = FleetCommandObject.create(1n, 'IDLE').toBytes();
@@ -87,6 +148,8 @@ describe('SDK developer workflow', function () {
         await StarMadeDB.withDatabase(world.config, async db => {
             const query: any = db.manager.getModule('parameterized-query');
             const configuration = query.getConfiguration();
+            query.updateConfiguration({maxParametersPerQuery: 1});
+            assert.deepEqual(await db.selectByIds('ENTITIES', ['ID'], [10, 11]), [{ID:'10'}, null]);
             query.updateConfiguration({maxParametersPerQuery: 0});
             assert.deepEqual(await db.findFleets([]), []);
             query.updateConfiguration({maxParametersPerQuery: -1});
@@ -94,7 +157,7 @@ describe('SDK developer workflow', function () {
             finally { query.updateConfiguration(configuration); }
             const result = await db.select('ENTITIES', ['UID'], {limit: 2});
             assert.equal(result.length, 2);
-            await assert.rejects(() => db.page('NPC_STATS', ['ID']), /single primary key/);
+            assert.deepEqual((await db.page('NPC_STATS', ['ID'])).rows, []);
             await assert.rejects(() => db.select('FLEETS', ['ID'], {where:{unknown:1} as never}));
         });
         let saved: StarMadeDB | undefined;
