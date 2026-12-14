@@ -36,6 +36,27 @@ describe('StarLoader world tracking',function(){
         await sub?.done;
         await rm(root,{recursive:true,force:true});
     });
+    it('tracks independent ship effects without a fleet and rejects malformed telemetry',async()=>{
+        const active={jam:true,cloak:false,remainingMs:1000,inherited:true,sourceEntityId:'9007199254740994'};
+        const ship=(stealth:unknown)=>({...entity,status:{...entity.status,stealth}});
+        const unknown={jam:null,cloak:null,remainingMs:null,inherited:null,sourceEntityId:null};
+        for(const invalid of [null,{}, {...active,jam:0},{...active,cloak:'false'},{...active,inherited:1},
+            {...active,remainingMs:-1},{...active,remainingMs:1.5},{...active,sourceEntityId:3}]){
+            await put(frame(1,[ship(invalid)]));
+            await assert.rejects(readLiveWorld(options()),/Invalid/);
+        }
+        await put(frame(1,[ship(active)]));
+        const first=(await readLiveWorld(options())).rows[0];
+        assert.equal(first.kind,'entity');
+        assert.deepEqual(first.status.stealth,active);
+        sub=await watchLiveWorld(options(),e=>{events.push(e);});
+        assert.equal((await event()).type,'snapshot');
+        const switched={...active,jam:false,cloak:true,inherited:false,sourceEntityId:entity.id};
+        await put(frame(2,[ship(switched)]));
+        assert.deepEqual((await event() as any).changes,[{type:'update',before:ship(active),after:ship(switched)}]);
+        await put(frame(3,[ship(unknown)]));
+        assert.deepEqual((await event() as any).changes,[{type:'update',before:ship(switched),after:ship(unknown)}]);
+    });
     it('serves complete state, exact IDs, filters and movement with old and new positions',async()=>{
         await put(frame());
         const snapshot=await readLiveWorld(options());

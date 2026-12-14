@@ -8,6 +8,20 @@ import {regular,subscribe,type ChangeSubscription} from './Changes.js';
 /** Sector coordinates or local position, in X/Y/Z order. */
 export type LiveVector = readonly [number,number,number];
 
+/** Effective server-side ship effects at the frame timestamp, independent of observer sensors. */
+export interface ShipStealthStatus {
+    /** Whether the ship is jamming. Null means the observation failed. */
+    readonly jam:boolean|null;
+    /** Whether the ship is cloaked. Null means the observation failed. */
+    readonly cloak:boolean|null;
+    /** Positive remaining reactor duration at sampling time, or null when unavailable. */
+    readonly remainingMs:number|null;
+    /** Whether the effective source is another structure, or null for ambiguous docking. */
+    readonly inherited:boolean|null;
+    /** Decimal database ID of the resolved source, or null when unavailable. */
+    readonly sourceEntityId:string|null;
+}
+
 /** Exact decimal database identifier within the specified row kind. */
 interface Identity {
     /** Scoped by world and kind. */
@@ -17,7 +31,7 @@ interface Identity {
 /** State visible to the server at a sampling tick. */
 export type LiveRow = Identity & (
     | {kind:'server';id:'0';heapUsed:number;heapCommitted:number;heapMax:number;uptimeMs:number;sampleIntervalMs:number;shutdownSeconds:number}
-    | {kind:'entity';sector:LiveVector;position:LiveVector;faction:number;entityType:number;runtimeId:number;uid:string;docked:boolean;status:{blocks:number;overheating:boolean;hp?:string;maxHp?:string}}
+    | {kind:'entity';sector:LiveVector;position:LiveVector;faction:number;entityType:number;runtimeId:number;uid:string;docked:boolean;status:{blocks:number;overheating:boolean;hp?:string;maxHp?:string;stealth?:ShipStealthStatus}}
     | {kind:'player';sector:LiveVector;faction:number;health:number;credits:string;kills:number;deaths:number;ping:number;access?:{admin:boolean;creative:boolean;godMode:boolean;rank:number;permissions:string};inventory?:Readonly<Record<string,string>>}
     | {kind:'sector';sector:LiveVector;active:boolean;protection:number}
     | {kind:'fleet';members:readonly string[];command:string|null;target:LiveVector|null}
@@ -87,6 +101,14 @@ function vector(value:unknown,component:(n:number)=>boolean){
     return Array.isArray(value) && value.length===3 && value.every(component);
 }
 
+/** Older producers omit the field. Never coerce unknown observations to false. */
+function validStealth(value:any):boolean {
+    return value===undefined || (value!==null &&
+        [value.jam,value.cloak,value.inherited].every(flag=>flag===null || typeof flag==='boolean') &&
+        (value.remainingMs===null || (Number.isSafeInteger(value.remainingMs) && value.remainingMs>0)) &&
+        (value.sourceEntityId===null || identifier(value.sourceEntityId)));
+}
+
 /** Validate each kind before exposing it as a typed row. */
 function validRow(row:any):row is LiveRow {
     if(!identifier(row?.id)) return false;
@@ -103,7 +125,7 @@ function validRow(row:any):row is LiveRow {
                 [row.access.admin,row.access.creative,row.access.godMode].every(flag=>typeof flag==='boolean'))) &&
             (row.inventory===undefined || (row.inventory!==null && typeof row.inventory==='object' && !Array.isArray(row.inventory) &&
                 Object.entries(row.inventory).every(([item,count])=>identifier(item) && identifier(count))));
-        case 'entity': return Number.isSafeInteger(row.status?.blocks) && typeof row.status.overheating==='boolean' &&
+        case 'entity': return Number.isSafeInteger(row.status?.blocks) && typeof row.status.overheating==='boolean' && validStealth(row.status.stealth) &&
             (row.status.hp===undefined ? row.status.maxHp===undefined : identifier(row.status.hp) && identifier(row.status.maxHp)) &&
             Number.isSafeInteger(row.faction) && Number.isSafeInteger(row.entityType) &&
             vector(row.position,Number.isFinite) && Number.isSafeInteger(row.runtimeId) && typeof row.uid==='string' && typeof row.docked==='boolean';

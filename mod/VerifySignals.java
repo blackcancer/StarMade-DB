@@ -172,6 +172,13 @@ public final class VerifySignals {
         StarLoader.fireEvent(e,true);
     }
 
+    /** Optional timer path used by reactor-powered ships. */
+    public interface TimedShip {
+        TimedShip getManagerContainer();
+        TimedShip getStealthAddOn();
+        long getTimeLeftMs();
+    }
+
     /** Drive the StarLoader scheduler without launching a game or reading a world. */
     private static void live(Signals mod,String script) throws Exception {
         ModStarter.justStartedSinglePlayer=true;
@@ -197,12 +204,17 @@ public final class VerifySignals {
         when(sector.getDBId()).thenReturn(4L);
         when(universe.getSectorSet()).thenReturn(List.of(sector));
         var ship=server.getSegmentControllersByName().get("one");
+        var kinds=ship.getClass().getMethod("getType").getReturnType().getEnumConstants();
+        var shipKind=Arrays.stream(kinds).filter(k->((Enum<?>)k).name().equals("SHIP")).findFirst().orElseThrow();
+        doReturn(shipKind).when(ship).getType();
         when(ship.getDbId()).thenReturn(9007199254740993L);
         when(ship.getSectorId()).thenReturn(4);
+        when(ship.isFullyLoaded()).thenReturn(true);
         when(ship.getUniqueIdentifier()).thenReturn("ENTITY_SHIP_fixture");
         when(ship.getFactionId()).thenReturn(7);
         when(ship.getId()).thenReturn(22);
         field(ship,"railController",mock(ship.getClass().getField("railController").getType()));
+        when(ship.railController.getRoot()).thenReturn(ship);
         field(ship.getWorldTransform(),"origin",new javax.vecmath.Vector3f(1,2,3));
         when(server.getSegmentControllersByName().values()).thenReturn(List.of(ship));
         when(player.getDbId()).thenReturn(3L);
@@ -369,6 +381,13 @@ public final class VerifySignals {
         var path=Path.of("moddata","StarMadeDB","world.json");
         StarRunnable.tickAll(false);
         sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"jam\":false");
+        assert Files.readString(path).contains("\"sampleIntervalMs\":0");
+        when(ship.isCloakedFor(null)).thenReturn(true);
+        when(ship.isJammingFor(null)).thenReturn(true);
+        sample();
+        mod.publish();
         for(int i=0;i<100 && !Files.exists(path);i++)Thread.sleep(25);
         assert Files.readString(path).contains("ENTITY_SHIP_fixture"):Files.readString(path);
         assert !Files.readString(path).contains("\"fixture\"");
@@ -388,6 +407,58 @@ public final class VerifySignals {
         ModStarter.justStartedClient=false;
         mod.publish();
         assert counts.equals(Files.readString(path.resolveSibling("signals")));
+        when(ship.isCloakedFor(null)).thenReturn(false);
+        sample();
+        when(ship.isJammingFor(null)).thenReturn(false);
+        sample();
+        sample();
+        var timer=mock(TimedShip.class,RETURNS_DEEP_STUBS);
+        when(timer.getManagerContainer().getStealthAddOn().getTimeLeftMs()).thenReturn(900L,-1L);
+        assert Signals.remaining(timer)==900L;
+        assert Signals.remaining(timer)==null;
+        assert Signals.remaining(new Object())==null;
+        when(ship.isDocked()).thenReturn(true);
+        sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"inherited\":null");
+        var parent=mock(ShipJumpEngageEvent.class,RETURNS_DEEP_STUBS).getController();
+        when(parent.isFullyLoaded()).thenReturn(true);
+        when(parent.getDbId()).thenReturn(33L);
+        when(parent.isUsingPowerReactors()).thenReturn(true);
+        when(ship.railController.getRoot()).thenReturn(parent);
+        sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"sourceEntityId\":\"33\"");
+        assert Files.readString(path).contains("\"inherited\":true");
+        when(parent.getDbId()).thenReturn(-1L);
+        when(ship.getId()).thenReturn(23);
+        when(ship.isJammingFor(null)).thenReturn(true);
+        sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"sourceEntityId\":null");
+        when(ship.isFullyLoaded()).thenReturn(false);
+        sample();
+        when(ship.isFullyLoaded()).thenReturn(true);
+        when(parent.isFullyLoaded()).thenReturn(false);
+        sample();
+        when(parent.isFullyLoaded()).thenReturn(true);
+        when(ship.railController.getRoot()).thenReturn(null);
+        sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"jam\":null");
+        assert Files.readString(path).contains("\"cloak\":null");
+        when(ship.railController.getRoot()).thenReturn(parent);
+        when(ship.isJammingFor(null)).thenReturn(false);
+        when(ship.isCloakedFor(null)).thenReturn(true);
+        sample();
+        mod.publish();
+        assert Files.readString(path).contains("\"cloak\":true");
+        var station=Arrays.stream(kinds).filter(k->!((Enum<?>)k).name().equals("SHIP")).findFirst().orElseThrow();
+        doReturn(station).when(ship).getType();
+        sample();
+        mod.publish();
+        assert !Files.readString(path).contains("\"stealth\"");
+        doReturn(shipKind).when(ship).getType();
         when(server.getBlackListedNames().size()).thenReturn(5);
         when(ship.getDbId()).thenReturn(-1L);
         when(player.getDbId()).thenReturn(-1L);

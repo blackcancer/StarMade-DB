@@ -313,6 +313,30 @@ public final class Signals extends StarMod {
         return SMModLoader.runningAsServer && GameCommon.isDedicatedServer() && !ModStarter.justStartedClient;
     }
 
+    /** Obtain a positive reactor timer when the local game API exposes it. */
+    static Long remaining(Object root) {
+        try {
+            var manager=root.getClass().getMethod("getManagerContainer").invoke(root);
+            var addon=manager.getClass().getMethod("getStealthAddOn").invoke(manager);
+            long time=(Long)addon.getClass().getMethod("getTimeLeftMs").invoke(addon);
+            return time>0 ? time : null;
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    /** Compare only consecutive observations of the same loaded instance. */
+    private void transitions(Map<Long,Map<String,Object>> previous,Map<Long,Map<String,Object>> current) {
+        current.forEach((id,state)->{
+            var old=previous.get(id);
+            if (old==null || !old.get("runtime").equals(state.get("runtime"))) return;
+            if (!old.get("jam").equals(state.get("jam")))
+                record("entity.jamming",Map.of("entityId",id.toString(),"active",state.get("jam").toString()));
+            if (!old.get("cloak").equals(state.get("cloak")))
+                record("entity.cloaking",Map.of("entityId",id.toString(),"active",state.get("cloak").toString()));
+        });
+    }
+
     /** Schedule opt-in collection on StarLoader's server tick, never on a background thread. */
     @Override public void onServerCreated(ServerInitializeEvent event) {
         if (writer==null || !dedicated() || !Boolean.getBoolean("starmadedb.live") || sampler != null) return;
@@ -328,6 +352,8 @@ public final class Signals extends StarMod {
         sampler = new StarRunnable() {
             /** Monotonic time of the previous successful sample. */
             private long lastSample;
+            /** Known ship states in the preceding complete sample, independent of fleet membership. */
+            private Map<Long,Map<String,Object>> prior=Map.of();
             /** Previous list sizes, excluding all account identifiers and command text. */
             private Map<String,String> previousLists=Map.of();
             /** Capture loaded resources only. A transient failure invalidates the entire view. */
@@ -336,6 +362,7 @@ public final class Signals extends StarMod {
                 try {
                     flushBlocks();
                     var rows = new ArrayList<Object>();
+                    var observed=new HashMap<Long,Map<String,Object>>();
                     var universe = server.getUniverse();
                     for (var sector : universe.getSectorSet()) {
                         if (sector.getDBId() < 0) continue;
@@ -357,6 +384,38 @@ public final class Signals extends StarMod {
                         if (health != null) {
                             properties.put("hp",Long.toString(health.getHp()));
                             properties.put("maxHp",Long.toString(health.getMaxHp()));
+                        }
+                        if ("SHIP".equals(entity.getType().name())) {
+                            var stealth=new HashMap<String,Object>();
+                            Boolean jam=null, cloak=null, inherited=null;
+                            Long duration=null;
+                            String source=null;
+                            try {
+                                var root=entity.railController.getRoot();
+                                if (!entity.isFullyLoaded() || !root.isFullyLoaded()) throw new IllegalStateException("Ship loading");
+                                boolean reactor=root.isUsingPowerReactors();
+                                boolean jamming=entity.isJammingFor(null);
+                                boolean cloaked=entity.isCloakedFor(null);
+                                // Legacy docking can combine effects from different parents.
+                                if (reactor || !entity.isDocked()) {
+                                    inherited=root!=entity;
+                                    if (root.getDbId()>=0) source=Long.toString(root.getDbId());
+                                }
+                                if (reactor && (jamming || cloaked)) duration=remaining(root);
+                                jam=jamming;
+                                cloak=cloaked;
+                                observed.put(entity.getDbId(),Map.of("runtime",entity.getId(),"jam",jam,"cloak",cloak));
+                            } catch (RuntimeException unavailable) {
+                                // A partially initialized ship must not imply a deactivation.
+                                inherited=null;
+                                source=null;
+                            }
+                            stealth.put("jam",jam);
+                            stealth.put("cloak",cloak);
+                            stealth.put("remainingMs",duration);
+                            stealth.put("inherited",inherited);
+                            stealth.put("sourceEntityId",source);
+                            properties.put("stealth",stealth);
                         }
                         add(rows, Map.of("kind","entity","status",properties,"id",Long.toString(entity.getDbId()),
                             "uid",entity.getUniqueIdentifier(),"entityType",entity.getType().dbTypeId,
@@ -425,10 +484,13 @@ public final class Signals extends StarMod {
                         "uptimeMs",java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime(),
                         "sampleIntervalMs",lastSample==0 ? 0L : TimeUnit.NANOSECONDS.toMillis(now-lastSample),
                         "shutdownSeconds",server.getTimedShutdownSeconds()));
+                    transitions(prior,observed);
+                    prior=observed;
                     lastSample=now;
                     latest.set(Map.of("version",1,"world",world,"epoch",epoch,"seq",++sequence,
                         "at",System.currentTimeMillis(),"state","ready","rows",rows,"events",events()));
                 } catch (RuntimeException unavailable) {
+                    prior=Map.of();
                     latest.set(Map.of("state","unavailable"));
                 }
             }

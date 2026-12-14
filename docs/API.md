@@ -7,11 +7,15 @@ StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan insp
 For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
 to avoid starting the native bridge.
 
-## Change subscriptions in 2.3.0
+## Change subscriptions
 
 Use [watchChanges](SDK.md#observing-external-commits) for committed database keys and [watchServerSignals](SDK.md#optional-starloader-activity) for aggregated server activity. Both return a handle with `close()` and `done`.
 
 The [live monitoring guide](SDK.md#live-state-and-server-events) covers one-shot reads with `readLiveWorld`, filtered snapshots and deltas with `watchLiveWorld`, and replay with `watchServerEvents`. The latter two use the same subscription handle. Use `replayServerEvents` for saved chunks from a single session.
+
+StarMade-DB 2.4.0 exports [ShipStealthStatus](SDK.md#ship-jamming-and-cloaking)
+for entity rows from companion 0.3.0. Use the same live readers for fleet
+members and independent ships.
 
 ## Transaction and cache changes in 2.2.0
 

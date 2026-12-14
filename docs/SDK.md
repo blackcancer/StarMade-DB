@@ -58,7 +58,7 @@ format, and version when available.
 
 ## Commands and SDK reads
 
-The following commands target 2.3.0 with Decoder 2.5.1.
+The following commands target 2.4.0 with Decoder 2.5.1.
 Run `node scripts/starmade-db.mjs` after building, or use the installed
 executable from that build. Use a copy of a closed world.
 
@@ -1400,6 +1400,57 @@ refinery can run before the player's spawn callback. These events cannot
 establish resource consumption, subsequent transfer or persistence. This option uses the two-method factory
 listener contract in 0.304.7. Recheck that interface on game upgrades.
 
+### Ship jamming and cloaking
+
+Companion 0.3.0 adds `status.stealth` to sampled ships when
+`-Dstarmadedb.live=true`. No fleet or extra flag is required. The observer
+asks the engine about each ship without a viewer. The flags describe the
+effective ship state, including docking inheritance. They cannot establish
+whether a particular player can see the ship or its indicator. Keep this
+feed private and apply viewer-specific visibility before serving map data.
+
+```ts
+import {readLiveWorld, watchServerEvents, type ShipStealthStatus} from 'starmade-db';
+
+const source = {starmadeDir: '/srv/StarMade', worldName: 'my_world'};
+const snapshot = await readLiveWorld({...source, kinds: ['entity']});
+for (const row of snapshot.rows) {
+    if (row.kind !== 'entity' || !row.status.stealth) continue;
+    const state: ShipStealthStatus = row.status.stealth;
+    console.log(snapshot.world, row.id, snapshot.at, state.jam, state.cloak);
+}
+const subscription = await watchServerEvents({
+    ...source, topics: ['entity.jamming', 'entity.cloaking']
+}, batch => {
+    if (batch.type !== 'events') return console.warn('Refresh ship state', batch.type);
+    for (const {topic, fields} of batch.events) {
+        console.log(topic, fields.entityId, fields.active);
+    }
+});
+// On shutdown call subscription.close() and await subscription.done.
+```
+
+- `jam` and `cloak` are independent booleans. Null means the ship or its root
+  is loading or could not be sampled. Older companions and non-ship rows
+  omit `stealth`. Equipment, a saved RSTLTH activation and fleet orders
+  cannot establish the current effects.
+- `inherited` identifies a different reactor root. `sourceEntityId` is the
+  decimal database ID of the resolved source, including the ship itself
+  when standalone. The ID can be null before persistence. Legacy docking
+  can combine multiple sources, so both attribution fields can be null.
+- `remainingMs` is the positive reactor time left at the sample. Null means
+  no usable countdown. The timestamp plus the duration is an estimate.
+  A revealing action can stop effects early. Refresh at expiry and treat a
+  stale feed, gap or missing ship as unknown. Follow frame freshness even
+  if no ship delta arrives. The default `staleMs` is 15,000.
+- The first known sample establishes a baseline. Each change between
+  consecutive known samples of the same loaded instance emits a topic
+  with string fields `entityId` and `active` (`"true"` or `"false"`).
+  Loading, disappearance, a changed runtime ID or a failed sample resets
+  that baseline. Effects shorter than a sampling interval can be missed.
+  Use `watchLiveWorld` for current state and reconcile from a new snapshot
+  on reset. Deduplicate archived events by world, epoch and event ID.
+
 ### Reading saved events
 
 With `-Dstarmadedb.archive=true` the companion writes independent JSON chunks.
@@ -1434,7 +1485,7 @@ on resync even if a callback never arrived.
 
 | Domain | Sample or signal | Database tables | Limits and consumer action |
 | --- | --- | --- | --- |
-| Structures | Entity type, UID, runtime ID, sector, local position, faction, docked flag, block count, overheating, optional HP and max HP | `ENTITIES` | DynMap should reread dimensions and docking parent. Enable edits for block indices and logic connections. |
+| Structures | Entity type, UID, runtime ID, sector, local position, faction, docked flag, block count, overheating, optional HP and max HP, ship Jam and Cloak | `ENTITIES` | DynMap should reread dimensions and docking parent. Enable edits for block indices and logic connections. |
 | Players | Sector, faction, health, credits, kills, deaths, ping, access flags, faction rank and lifecycle | `PLAYERS` | Admin should resolve names privately and refresh account data separately. |
 | Territory | Loaded sectors, active state, protection, system claims, planet generation | `SECTORS`, `SYSTEMS` | Reread system ownership and resources. No full terrain stream. |
 | Fleets | Cached fleet members in order, current command and target, attacks | `FLEETS`, `FLEET_MEMBERS` | Refresh route details and unloaded members. Orders can change twice between samples. |
@@ -1478,6 +1529,7 @@ state is a build-specific label. PRE and POST are separate observations.
 | `fleet.load`, `fleet.unload` | fleetId |
 | `fleet.attacked` | fleetId, entityId |
 | `entity.spawn`, `entity.load`, `entity.unload`, `entity.overheat` | entityId |
+| `entity.jamming`, `entity.cloaking` | entityId, active (boolean string) |
 | `entity.jump` | entityId, x, y, z (destination) |
 | `entity.reboot` | entityId, fast |
 | `entity.faction` | runtimeId, from, to |

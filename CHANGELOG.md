@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] – 2026-12-14
+
+### Added
+
+- Companion 0.3.0 and SDK support for per-ship Jam and Cloak, including ships outside fleets, docking attribution, optional countdowns and archived transitions.
+
 ## [2.3.0] – 2026-12-14
 
 ### Changed

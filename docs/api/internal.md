@@ -7661,7 +7661,7 @@ private record(sql:string)
 
 Exact decimal database identifier within the specified row kind.
 
-[Source](../../src/sdk/LiveWorld.ts#L12)
+[Source](../../src/sdk/LiveWorld.ts#L26)
 
 ```typescript
 interface Identity {
@@ -7671,7 +7671,7 @@ interface Identity {
 
 Scoped by world and kind.
 
-[Source](../../src/sdk/LiveWorld.ts#L14)
+[Source](../../src/sdk/LiveWorld.ts#L28)
 
 ```typescript
 id:string;
@@ -7681,7 +7681,7 @@ id:string;
 
 Reject corrupt, partial or stale data without echoing private input.
 
-[Source](../../src/sdk/LiveWorld.ts#L76)
+[Source](../../src/sdk/LiveWorld.ts#L90)
 
 ```typescript
 function check(valid:unknown):asserts valid
@@ -7691,7 +7691,7 @@ function check(valid:unknown):asserts valid
 
 Match a canonical signed decimal identifier.
 
-[Source](../../src/sdk/LiveWorld.ts#L81)
+[Source](../../src/sdk/LiveWorld.ts#L95)
 
 ```typescript
 function identifier(value:unknown)
@@ -7701,17 +7701,27 @@ function identifier(value:unknown)
 
 Check a position or an integer sector vector.
 
-[Source](../../src/sdk/LiveWorld.ts#L86)
+[Source](../../src/sdk/LiveWorld.ts#L100)
 
 ```typescript
 function vector(value:unknown,component:(n:number)=>boolean)
+```
+
+### validStealth
+
+Older producers omit the field. Never coerce unknown observations to false.
+
+[Source](../../src/sdk/LiveWorld.ts#L105)
+
+```typescript
+function validStealth(value:any):boolean
 ```
 
 ### validRow
 
 Validate each kind before exposing it as a typed row.
 
-[Source](../../src/sdk/LiveWorld.ts#L91)
+[Source](../../src/sdk/LiveWorld.ts#L113)
 
 ```typescript
 function validRow(row:any):row is LiveRow
@@ -7721,7 +7731,7 @@ function validRow(row:any):row is LiveRow
 
 Stable key shared by duplicate checks and membership diffs.
 
-[Source](../../src/sdk/LiveWorld.ts#L117)
+[Source](../../src/sdk/LiveWorld.ts#L139)
 
 ```typescript
 function key(row:LiveRow)
@@ -7731,7 +7741,7 @@ function key(row:LiveRow)
 
 Validate event ordering, scalar values and identifiers in either transport.
 
-[Source](../../src/sdk/LiveWorld.ts#L122)
+[Source](../../src/sdk/LiveWorld.ts#L144)
 
 ```typescript
 function checkEvents(events:ServerActivity[])
@@ -7741,7 +7751,7 @@ function checkEvents(events:ServerActivity[])
 
 Parse a local frame without leaking private content through parser errors.
 
-[Source](../../src/sdk/LiveWorld.ts#L134)
+[Source](../../src/sdk/LiveWorld.ts#L156)
 
 ```typescript
 function parseFrame(data:string)
@@ -7751,7 +7761,7 @@ function parseFrame(data:string)
 
 Validate a subscription once and keep independent filters for its lifetime.
 
-[Source](../../src/sdk/LiveWorld.ts#L139)
+[Source](../../src/sdk/LiveWorld.ts#L161)
 
 ```typescript
 function reader({starmadeDir,worldName,kinds,ids,sector,staleMs=15000}:LiveOptions)
@@ -7761,7 +7771,7 @@ function reader({starmadeDir,worldName,kinds,ids,sector,staleMs=15000}:LiveOptio
 
 Compute membership and value changes for consecutive complete samples.
 
-[Source](../../src/sdk/LiveWorld.ts#L188)
+[Source](../../src/sdk/LiveWorld.ts#L210)
 
 ```typescript
 function diff(previous:LiveSnapshot,current:LiveSnapshot):LiveChange[]

@@ -183,9 +183,16 @@ await watchServerSignals('.', event => {
 // @ts-expect-error Unsupported database table.
 await watchChanges({starmadeDir: '.', worldName: 'world0', tables: ['UNKNOWN']}, () => {});
 
-import { readLiveWorld, watchLiveWorld, watchServerEvents, type ActivityCursor } from '../../src/core/index.js';
+import { readLiveWorld, watchLiveWorld, watchServerEvents, type ShipStealthStatus, type ActivityCursor } from '../../src/core/index.js';
 const liveOptions = {starmadeDir: '.', worldName: 'world0'};
 for (const row of (await readLiveWorld(liveOptions)).rows) {
+    if (row.kind === 'entity' && row.status.stealth) {
+        const state: ShipStealthStatus = row.status.stealth;
+        state.sourceEntityId?.toUpperCase();
+        state.remainingMs?.toFixed();
+        // @ts-expect-error An unknown Jam state cannot be used as a definite boolean.
+        const jam: boolean = state.jam;
+    }
     if (row.kind === 'player') {
         row.credits.toUpperCase();
         // @ts-expect-error Player rows have no fleet order.

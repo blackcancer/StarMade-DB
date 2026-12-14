@@ -4,16 +4,16 @@ TypeScript / ESM library for reading and managing StarMade’s HSQLDB data throu
 
 Version 2.3.0 adds [external commit notifications](docs/SDK.md#observing-external-commits) and optional [live monitoring](docs/SDK.md#live-state-and-server-events). See the [companion setup](mod/README.md).
 
-## StarMade-DB 2.3.0
+## StarMade-DB 2.4.0
 
-This release includes Decoder 2.5.1, projected fleet reads, resumable
+This release adds [per-ship Jam and Cloak monitoring](docs/SDK.md#ship-jamming-and-cloaking) with the optional 0.3.0 companion. It includes Decoder 2.5.1, projected fleet reads, resumable
 exports, geometry revisions and atomic binary edits.
 
 **Upgrade to Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ before installing.** Node 24 is
 recommended. Rebuild the native bridge when changing Node versions.
 
 ```sh
-npm install https://github.com/blackcancer/StarMade-DB/releases/download/v2.3.0/starmade-db-2.3.0.tgz
+npm install https://github.com/blackcancer/StarMade-DB/releases/download/v2.4.0/starmade-db-2.4.0.tgz
 ```
 
 The GitHub release archive bundles Decoder

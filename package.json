@@ -1,6 +1,6 @@
 {
   "name": "starmade-db",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Unified module for interacting with StarMade's HSQLDB database via JDBC - Modular Architecture",
   "type": "module",
   "main": "dist/core/index.js",

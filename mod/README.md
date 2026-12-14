@@ -73,7 +73,13 @@ archive. Restart on the same temporary world and load the sector again.
 Compare persistent keys for any retained structures. Generated objects
 and event totals depend on the world. Stop the test server after the check.
 
-## Detailed monitoring in 0.2.0
+## Detailed monitoring in 0.3.0
+
+Live mode includes [ship jamming and cloaking](../docs/SDK.md#ship-jamming-and-cloaking)
+and 44 event topics. Ship observations include independent ships and
+docked children. No activation or power state is changed by monitoring.
+The observer uses the server's effective state without a viewer. A map
+service must apply its own access policy before disclosing hidden ships.
 
 Counters are the default. To enable the detailed feed on a test server, add
 `-Dstarmadedb.live=true` before the JVM's `-jar` argument. The default

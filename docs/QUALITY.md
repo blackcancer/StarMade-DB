@@ -13,6 +13,45 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
+## Ship stealth verification (2026-12-14, 2.4.0)
+
+Companion 0.3.0 ran on an isolated StarMade 0.304.7 dedicated server
+(build 20260628_193755, Java 21). The tested observer JAR had SHA-256
+`7976810967895a7f31e47c7f2de1ee0e2aa7982d4b4962e642f49f9c32e69150`.
+A separate temporary test fixture supplied capabilities and charges,
+called the game drive and read the engine flags independently of the SDK.
+The fixture is absent from the companion and package. No production world
+was used.
+
+The first run produced four matching transitions in 363 archived events.
+The drive reported that it was unusable by a pilot. This run only verifies
+telemetry under forced activation. In the second run, a stock client
+loaded the sector. The fixture waited for a fully loaded 3,167-block
+ship outside any fleet. The reactor drive reported usable before activation.
+A 33-block docked child inherited the parent's state and source database ID.
+
+| Server observation | SDK result on parent and child | Transitions |
+| --- | --- | ---: |
+| Jam capability installed, drive inactive | Both flags false | 0 |
+| Jam activated | Jam true, Cloak false, positive countdown | 2 |
+| Ten-second duration elapsed | Both false | 2 |
+| Cloak capability added, drive inactive | Both false | 0 |
+| Combined activation | Both true, positive countdown | 4 |
+| Revealing action before expiry | Both false | 4 |
+
+The SDK replayed 212 events from the second session. All 12 effect
+events matched live IDs, order and payloads. Neither archive reported
+missing or evicted events. The test did not exercise pilot input, legacy
+power in a live world or visibility relative to individual sensors.
+
+The Java harness covers legacy attribution, loading, read failures, timer
+fallback, runtime ID changes, independent transitions and archive replay.
+JaCoCo recorded 445/445 lines and 216/216 branches across four classes.
+The SDK passed 4,589 tests on Node 24.24.0 with Decoder 2.5.1. All 97
+TypeScript files reached 100% individual line and branch coverage
+(65,640 lines and 12,346 branches). The documentation gate counted
+5,744/5,744 declarations including private members.
+
 ## Companion performance and concurrent players (2026-12-14)
 
 The optimized 0.2.0 JAR had SHA-256
