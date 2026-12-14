@@ -7371,16 +7371,6 @@ const storage: Record<DataType, readonly string[]> = {
 
 ## src/sdk/Changes.ts
 
-### regular
-
-Open only regular files in the trusted world. Never follow final symlinks or block on pipes.
-
-[Source](../../src/sdk/Changes.ts#L32)
-
-```typescript
-async function regular(path:string)
-```
-
 ### bytes
 
 Fixed-size reads avoid loading the existing log or buffering an unbounded backlog.
@@ -7465,7 +7455,7 @@ async poll()
 
 Server activity counter names, in wire order.
 
-[Source](../../src/sdk/Changes.ts#L110)
+[Source](../../src/sdk/Changes.ts#L111)
 
 ```typescript
 const kinds=['playerSector','entityFaction','fleetCache','sectorUnload','worldSave'] as const;
@@ -7475,20 +7465,10 @@ const kinds=['playerSector','entityFaction','fleetCache','sectorUnload','worldSa
 
 Read and validate a bounded, atomically replaced mod snapshot.
 
-[Source](../../src/sdk/Changes.ts#L118)
+[Source](../../src/sdk/Changes.ts#L119)
 
 ```typescript
 async function snapshot(path:string)
-```
-
-### subscribe
-
-Poll without overlapping callbacks. Signal one gap per uninterrupted IO outage.
-
-[Source](../../src/sdk/Changes.ts#L151)
-
-```typescript
-function subscribe<T>(intervalMs:number,listener:(batch:T)=>void|Promise<void>,poll:()=>Promise<T[]>,gap:()=>T)
 ```
 
 ## src/sdk/Diagnostics.ts
@@ -7583,11 +7563,23 @@ Split unquoted top-level fields, respecting SQL strings, arrays and type argumen
 function fields(text:string)
 ```
 
+### initialDefinitions
+
+Recover StarMade's initial PUBLIC definitions before the first checkpoint.
+Only accept complete records from the initial schema setup. Fail closed on
+repeated definitions or unsupported schema changes in the sampled prefix.
+
+[Source](../../src/sdk/Journal.ts#L42)
+
+```typescript
+function initialDefinitions(prefix:string)
+```
+
 ### layouts
 
 Resolve physical INSERT order from the checkpoint, never from model order.
 
-[Source](../../src/sdk/Journal.ts#L39)
+[Source](../../src/sdk/Journal.ts#L64)
 
 ```typescript
 function layouts(script:string)
@@ -7597,7 +7589,7 @@ function layouts(script:string)
 
 Parse key equalities or positional literals. Ambiguous layouts require a refresh.
 
-[Source](../../src/sdk/Journal.ts#L48)
+[Source](../../src/sdk/Journal.ts#L73)
 
 ```typescript
 function keyOf(table:TableName,columns:string[],insert:boolean,text:string)
@@ -7607,7 +7599,7 @@ function keyOf(table:TableName,columns:string[],insert:boolean,text:string)
 
 Physical column names by table.
 
-[Source](../../src/sdk/Journal.ts#L63)
+[Source](../../src/sdk/Journal.ts#L88)
 
 ```typescript
 private readonly columns:Map<string,string[]>;
@@ -7617,7 +7609,7 @@ private readonly columns:Map<string,string[]>;
 
 Transaction-local net effects, bounded even when a writer streams huge batches.
 
-[Source](../../src/sdk/Journal.ts#L65)
+[Source](../../src/sdk/Journal.ts#L90)
 
 ```typescript
 private readonly pending=new Map<string,RowChange>();
@@ -7627,7 +7619,7 @@ private readonly pending=new Map<string,RowChange>();
 
 Incomplete or unrecognized transaction.
 
-[Source](../../src/sdk/Journal.ts#L67)
+[Source](../../src/sdk/Journal.ts#L92)
 
 ```typescript
 private uncertain:boolean;
@@ -7637,7 +7629,7 @@ private uncertain:boolean;
 
 Schema selected by the current HSQLDB session.
 
-[Source](../../src/sdk/Journal.ts#L69)
+[Source](../../src/sdk/Journal.ts#L94)
 
 ```typescript
 private publicSchema=true;
@@ -7647,7 +7639,7 @@ private publicSchema=true;
 
 Pending text between reads.
 
-[Source](../../src/sdk/Journal.ts#L71)
+[Source](../../src/sdk/Journal.ts#L96)
 
 ```typescript
 private partial='';
@@ -7657,10 +7649,122 @@ private partial='';
 
 Fold row pairs by key and degrade unsupported statements to a resync.
 
-[Source](../../src/sdk/Journal.ts#L111)
+[Source](../../src/sdk/Journal.ts#L137)
 
 ```typescript
 private record(sql:string)
+```
+
+## src/sdk/LiveWorld.ts
+
+### Identity
+
+Exact decimal database identifier within the specified row kind.
+
+[Source](../../src/sdk/LiveWorld.ts#L12)
+
+```typescript
+interface Identity {
+```
+
+### Identity.id
+
+Scoped by world and kind.
+
+[Source](../../src/sdk/LiveWorld.ts#L14)
+
+```typescript
+id:string;
+```
+
+### check
+
+Reject corrupt, partial or stale data without echoing private input.
+
+[Source](../../src/sdk/LiveWorld.ts#L76)
+
+```typescript
+function check(valid:unknown):asserts valid
+```
+
+### identifier
+
+Match a canonical signed decimal identifier.
+
+[Source](../../src/sdk/LiveWorld.ts#L81)
+
+```typescript
+function identifier(value:unknown)
+```
+
+### vector
+
+Check a position or an integer sector vector.
+
+[Source](../../src/sdk/LiveWorld.ts#L86)
+
+```typescript
+function vector(value:unknown,component:(n:number)=>boolean)
+```
+
+### validRow
+
+Validate each kind before exposing it as a typed row.
+
+[Source](../../src/sdk/LiveWorld.ts#L91)
+
+```typescript
+function validRow(row:any):row is LiveRow
+```
+
+### key
+
+Stable key shared by duplicate checks and membership diffs.
+
+[Source](../../src/sdk/LiveWorld.ts#L117)
+
+```typescript
+function key(row:LiveRow)
+```
+
+### checkEvents
+
+Validate event ordering, scalar values and identifiers in either transport.
+
+[Source](../../src/sdk/LiveWorld.ts#L122)
+
+```typescript
+function checkEvents(events:ServerActivity[])
+```
+
+### parseFrame
+
+Parse a local frame without leaking private content through parser errors.
+
+[Source](../../src/sdk/LiveWorld.ts#L134)
+
+```typescript
+function parseFrame(data:string)
+```
+
+### reader
+
+Validate a subscription once and keep independent filters for its lifetime.
+
+[Source](../../src/sdk/LiveWorld.ts#L139)
+
+```typescript
+function reader({starmadeDir,worldName,kinds,ids,sector,staleMs=15000}:LiveOptions)
+```
+
+### diff
+
+Compute membership and value changes for consecutive complete samples.
+
+[Source](../../src/sdk/LiveWorld.ts#L188)
+
+```typescript
+function diff(previous:LiveSnapshot,current:LiveSnapshot):LiveChange[]
 ```
 
 ## src/sdk/Offline.ts

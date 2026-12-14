@@ -115,6 +115,25 @@ class Writer {
         await writeFile(join(root,'.script'),ddl);
         await writeFile(log,initial);
     }
+    const creation='CREATE CACHED TABLE ENTITIES(UID VARCHAR(128),POS DOUBLE ARRAY[3],ID BIGINT,primary key(ID))';
+    it('recovers fresh PUBLIC layouts without replaying prior transactions',async()=>{
+        await init(['/*C1*/SET SCHEMA SYSTEM_LOBS','COMMIT','/*C2*/SET SCHEMA PUBLIC',
+            'SET FILES NIO SIZE 256',creation,'create index uidIndex on ENTITIES(UID)',
+            'ALTER TABLE ENTITIES ADD CONSTRAINT FKC FOREIGN KEY(ID) REFERENCES PLAYERS(ID)',
+            'COMMIT'].join('\r\n')+'\r\n'+transaction);
+        await writeFile(join(root,'.script'),'SET DATABASE DEFAULT INITIAL SCHEMA PUBLIC\n');
+        await start();
+        await appendFile(log,transaction.replace('42','43'));
+        assert.deepEqual(await next(),{type:'commit',changes:[{table:'ENTITIES',type:'insert',key:{ID:'43'}}]});
+    });
+    for(const prefix of ['SET SCHEMA PRIVATE','SET SCHEMA PUBLIC\nDROP TABLE ENTITIES',
+        'SET SCHEMA PUBLIC\n'+creation]) it('rejects ambiguous bootstrap '+prefix,async()=>{
+        await init(prefix+'\n'+creation+'\nCOMMIT\n');
+        await writeFile(join(root,'.script'),'');
+        await start();
+        await appendFile(log,transaction);
+        assert.equal((await next()).type,'resync');
+    });
     it('validates the subscription and rejects unsafe files',async()=>{
         for(const invalid of [{starmadeDir:''},{worldName:'../test'},{worldName:'.'},{worldName:'..'},
             {tables:[]},{tables:null},{intervalMs:10.1},{intervalMs:0},{intervalMs:60001}]){

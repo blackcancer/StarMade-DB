@@ -32,4 +32,5 @@ export {blueprintPreview,processDocuments,prepareCataloguePatch} from './Offline
 export type {CatalogueEdit,CatalogueChange,DocumentTask,DocumentTaskResult} from './Offline.js';
 export type {PoolProfile,StartupReport,SDKConfiguration} from './Startup.js';
 export {createReadWorker,type WorkerOptions} from './ReadWorker.js';
-export * from './Changes.js';
+export {watchChanges,watchServerSignals,type ChangeBatch,type ChangeOptions,type ChangeSubscription,type RowChange,type ServerSignal} from './Changes.js';
+export * from './LiveWorld.js';

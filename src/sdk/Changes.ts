@@ -29,7 +29,7 @@ export interface ChangeSubscription {
 }
 
 /** Open only regular files in the trusted world. Never follow final symlinks or block on pipes. */
-async function regular(path:string){
+export async function regular(path:string){
     const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
     try{
         const stats=await file.stat({bigint:true});
@@ -74,8 +74,9 @@ class Cursor {
                 const checkpoint=await regular(scriptPath);
                 try{
                     const ddl=await bytes(checkpoint.file,0,Math.min(Number(script.size),1048576));
+                    const prefix=ddl.includes('CREATE CACHED TABLE PUBLIC.')?'':await bytes(file,0,Math.min(size,1048576));
                     this.tail=await bytes(file,Math.max(0,size-128),Math.min(size,128));
-                    this.journal=new Journal(this.tables,ddl,size>0&&!/(?:^|\n)(?:COMMIT|ROLLBACK)\r?\n$/.test(this.tail));
+                    this.journal=new Journal(this.tables,ddl,size>0&&!/(?:^|\n)(?:COMMIT|ROLLBACK)\r?\n$/.test(this.tail),prefix);
                     this.offset=size;
                     this.generation=generation;
                     return [{type:'resync',reason:'reconnected',tables:this.tables}] as ChangeBatch[];
@@ -148,7 +149,7 @@ export async function watchServerSignals(starmadeDir:string,listener:(event:Serv
 }
 
 /** Poll without overlapping callbacks. Signal one gap per uninterrupted IO outage. */
-function subscribe<T>(intervalMs:number,listener:(batch:T)=>void|Promise<void>,poll:()=>Promise<T[]>,gap:()=>T){
+export function subscribe<T>(intervalMs:number,listener:(batch:T)=>void|Promise<void>,poll:()=>Promise<T[]>,gap:()=>T){
     const stop=new AbortController();
     const signal=stop.signal;
     const done=(async()=>{

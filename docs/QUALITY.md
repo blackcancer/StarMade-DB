@@ -13,7 +13,251 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
-## External changes and server activity (2.3.0)
+## Companion performance and concurrent players (2026-12-14)
+
+The optimized 0.2.0 JAR had SHA-256
+`2355d98fbab8754d1b8046dc844c46c8cb8a55c80e0433c4f06fc0aeabc0ede1`.
+The original was
+`6cff07b875c9c0bc75ffd7429048c4edb405a85f5d94cf46be2bf80029871f1f`.
+Both used StarMade 0.304.7 build 20260628_193755 with Java 21 in a
+loopback-only network namespace. The live feed, edits, inventory,
+industry and archive were enabled.
+
+### Concurrent refinery trial
+
+Two unmodified graphical clients joined the same dedicated server and
+spawned in the same sector. A temporary server fixture waited for both
+connections, placed three units of ore (495) into each player's personal
+capsule refinery and read back stocks. The game scheduled production.
+The fixture neither invoked the production routine nor emitted events.
+Both refineries ran before the players finished spawning.
+
+| Cycle | Ore per refinery | Metal mesh per refinery | New output events across both |
+| --- | ---: | ---: | ---: |
+| Initial | 3 | 0 | 0 |
+| 1 | 2 | 10 | 2 |
+| 2 | 1 | 20 | 2 |
+| 3 | 0 | 30 | 2 |
+
+The SDK observed six outputs of ten units of item 440, exactly matching
+the 60 units in the two inventories. Both used inventory index 1 with
+distinct holder runtime IDs. No input remainder was reported as output.
+This validates personal refineries. Station production lines, logistics
+and sustained concurrency beyond two players remain untested.
+
+After spawning, both players started with 600 units of item 598 and
+50,000 credits. Separate grants resulted in 612 units and 50,030 credits
+for one player and 617 units and 50,060 credits for the other. The SDK
+tracked the remaining player after the first left. A forced save emitted
+both phases. After clean shutdown, replay returned 211 consecutive events,
+including both joins, spawns and departures. All six output IDs matched
+live delivery in order. There were no incomplete events, gaps in the
+archive or reported evictions.
+
+### Event window benchmark
+
+The Java 24 harness sampled 125 sector rows and a full 1,024-event window,
+adding one event every ten samples. Each JVM used a 256 MiB heap. After
+one warm-up round, the median of five 150-frame rounds was 3,408 µs per
+frame before and 741 µs after (78.3% less thread CPU). Median allocation
+fell from 855,122 to 349,298 bytes per frame (59.2%). Both runs produced
+the same output lengths. This measures window capture and encoding only.
+The old path also converted the string to bytes again on file write.
+
+Regression checks cover stable and evicted windows, detached samples,
+Unicode and escaped strings, overflow including cached bytes, session
+restart and SDK replay. JaCoCo measured 398/398 lines and 186/186 branches
+across the four companion classes with the per-class gate enabled.
+
+### Dedicated server comparison
+
+The same saved world, 125-sector request, two forced saves, 30-second
+measurement window and default sampling interval were used in all runs.
+Every run exposed all 125 sectors and completed both saves. Linux
+`schedstat` measured CPU time of the companion's writer thread. JVM process
+time includes this thread and the rest of the server.
+
+| Run | Build | Writer CPU (ms) | JVM CPU (s) | Samples | Median spacing (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Original | 238.61 | 18.98 | 38 | 743 |
+| 2 | Optimized | 191.67 | 19.11 | 38 | 743 |
+| 3 | Optimized | 198.94 | 21.76 | 39 | 744 |
+| 4 | Original | 242.38 | 24.86 | 38 | 743 |
+
+Mean writer CPU fell from 240.50 to 195.31 ms (18.8%). Mean JVM CPU fell
+from 21.92 to 20.44 seconds (6.8%). The spread in JVM times exceeds the
+difference between means. Two short runs per build do not establish a
+repeatable whole-server gain. These runs had no connected clients.
+
+## Multiplayer, journal and load trials (2026-12-14)
+
+The full SDK validation with Node.js 24.24.0, JDK 24 and Decoder 2.5.1
+passed 4,588 tests. All 97 TypeScript files reached 100% line and branch
+coverage individually (65,618 lines and 12,336 branches). JSDoc covered
+5,737 of 5,737 declarations including private members.
+
+StarMade 0.304.7 build 20260628_193755 ran in a loopback-only network
+namespace with a temporary world and Java 21. A stock graphical client
+connected without the companion. Two sessions used different players,
+one at a time. Live, archive, inventory, edits and industry were enabled.
+
+- The first player joined, spawned, received 37 units of item 598 (600 to
+  637) and 1,234 credits (50,000 to 51,234). Buying and selling one unit
+  of item 261 changed the balance to 51,206 and back. The item appeared
+  and disappeared. Neither direct shop action emitted a trade callback.
+- Creating a ship consumed one core. The first block callback preceded
+  database ID assignment. The next live view identified the one-block ship.
+  The player changed sector from (2,2,2) to (3,2,2) and disconnected.
+- A second session confirmed the corrected inventory metadata field
+  through the SDK. It carried slot indices 11 through 17. The player
+  reached the same item and credit totals after the grants.
+- After shutdown, SDK replay returned 967 and 194 consecutive events,
+  including both joins and departures, with no incomplete payloads, ID
+  gaps or reported evictions. This only tests events the mod received.
+
+The installed game's factory engine ran separately with a controlled
+recipe and mock inventory. It invoked the same listener for five unused
+ingredients and 27 finished items. Before filtering, this added an extra
+event. The corrected observer reported only the 27 finished items and
+ignored a separate resource with the same item type. Building and running
+a physical factory in multiplayer remains untested.
+
+### Fresh database journal
+
+Before the first checkpoint, the initial script lacked table definitions.
+Replaying the same 4,071,445-byte journal suffix for ENTITIES, SYSTEMS,
+PLAYERS, SECTORS, TRADE_HISTORY and TRADE_NODES originally yielded 1,492
+unsupported resyncs and zero commits. Reading initial definitions from the
+log yielded 1,492 commits and 1,932 changes with zero resyncs. All batches
+matched the checkpoint-based decode by deep equality. This was an offline
+comparison of the same captured bytes.
+
+A separate fresh-world run with the final JAR (SHA-256
+`6cff07b875c9c0bc75ffd7429048c4edb405a85f5d94cf46be2bf80029871f1f`)
+observed 763 commits and 795 changes live. One `unsupported` resync
+remained near attachment and a gap was reported at shutdown. The server
+completed two saves and the companion reported 125 sectors. This run used
+no connected player. The factory filter used direct recipe types during
+the second player trial and dynamic lookup in the final build to keep the
+distribution check free of game package references.
+
+### Short load comparison
+
+Each run started from a separate copy of the same saved world without a
+connected player. After initialization the server received a 125-sector
+load request and two forced saves at 10 and 20 seconds. Both saves finished
+in each 30-second window. Resident memory was sampled ten times per second.
+
+| Run | Companion | Process CPU seconds | Peak RSS (MiB) | Distinct live samples |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Off | 23.03 | 1,098 | — |
+| 2 | On | 28.32 | 1,213 | 39 |
+| 3 | On | 28.11 | 1,569 | 38 |
+| 4 | Off | 27.66 | 1,454 | — |
+
+The mean CPU time was 25.35 seconds without the companion and 28.22 with
+it (+11.3%). Both enabled runs showed 125 sectors. Median sample spacing
+was 743 ms and the longest observed interval was 2,486 ms. These are sample
+intervals, not tick times. The comparison used the slot fix before the
+factory filter. Two runs per configuration and variable JVM memory use
+cannot establish sustained overhead or capacity with concurrent players.
+
+## Dedicated server trial (2026-12-14)
+
+The actual StarMade 0.304.7 build 20260628_193755 ran three times with
+Temurin 21.0.12.1, a 3 GiB heap limit, four visible processors and Signals
+0.2.0 as its only mod. The SDK ran under Node.js 24.24.0. The trial used
+a disposable world on tmpfs, a separate home and a loopback-only network
+namespace. The existing installation, service and worlds were left untouched.
+The tested companion JAR had SHA-256
+`4034db242605b8edf330f62eebdc5955d880d77b037ad7f5642025ce133fdfa6`.
+
+| Run | Archived events | Observations |
+| --- | ---: | --- |
+| New world | 19 | 18 faction relationships and one list summary. A termination signal triggered the shutdown hook and stopped the feed. |
+| Sector generation | 134 | One sector, one shop, seven fleets, 21 factions and JVM state in a live sample. Three PRE/POST save pairs in the archive. |
+| Reload | 10 | Same sector ID, shop database ID and UID, different shop runtime ID. Seven fleets loaded again. |
+
+All three runs reached server initialization and closed the database. The
+SDK replayed all 163 archived events across nine distinct topics with no
+missing IDs, reported evictions or incomplete payloads. A live subscription
+received snapshots and deltas. A forced save produced a counter increment
+and both phases. Normal shutdown produced a gap and a stopped file.
+Resuming with an earlier epoch produced a reset. An earlier session's
+archive remained readable after restart.
+
+The journal observer also issued an `unsupported` resync during generation
+before reporting committed keys. Consumers must reconcile on resync.
+StarLoader could not resolve the provisional mod ID on the external directory
+in the isolated network. The first launch logged missing default files and
+an unavailable console. Later runs used a private input pipe. No companion
+write or archive failure appeared in the three runs.
+
+This trial had no connected client. Player actions, trading, industrial
+production, client negotiation, sustained load and individual tick overhead
+remain unqualified on a live server. Contiguous event IDs only establish
+continuity after the companion observed the callbacks.
+
+## Dedicated server and archive verification (2.3.0)
+
+On 2026-12-14, the earlier SDK revision passed 4,584 tests with Node.js
+24.24.0, JDK 24, HSQLDB 2.3.4 and the CI pin for Decoder 2.5.0. The
+per-file gate covered all 65,591 lines and 12,317 branches across 97
+TypeScript files. The documentation gate covered 5,736 declarations,
+including private members. The 17 subscription tests also passed separately.
+The packaged SDK passed both the Admin private runtime and DynMap layout
+checks. The distribution gate checked 441 package files and the catalog
+for all 16 models and 42 topics.
+
+The local Java check against StarMade 0.304.7 calls `StarLoader.enableMod`
+with the actual companion manifest. It varies the launch, server, client
+and single-player flags across all 16 combinations. Only the dedicated
+combination starts the companion. The check verifies absent listeners,
+writer and companion files on denied startup, then simulates a client flag
+during operation and checks that no client observations reach the files.
+A distribution check also enforces both manifest booleans.
+
+The Java-to-Node test received 94 observations across 42 documented topics,
+then replayed 1,120 events from saved chunks after shutdown. It checked the
+actual field names against the catalog and exercised inventory sub-stacks,
+role masks, admin list sizes, individual edits, factory output and default settings. A separate
+8,195-event burst with a blocked output directory retained the last 8,192
+events and reported three losses. JaCoCo 0.8.13 measured 374/374 lines and
+176/176 branches across four classes with per-class checks. The test uses
+synthetic game objects and a temporary directory. It does not launch a live
+multiplayer session or measure dedicated server tick overhead.
+
+## Earlier detailed StarLoader monitoring (development baseline)
+
+On 2026-12-14, Node.js 24.24.0, JDK 24, HSQLDB 2.3.4 and the linked
+Decoder 2.5.1 passed 4,582 tests. All 97 executable TypeScript files reached
+100% lines and branches individually. JSDoc covered 5,728/5,728 declarations,
+including private members. A separate checkout with the CI pin for Decoder
+2.5.0 passed 15 subscription tests and the packaged Admin and DynMap layout
+checks. These checks do not run the applications against a multiplayer world.
+
+The local companion check used StarMade 0.304.7, synthetic server objects,
+the StarLoader event dispatcher and scheduler, and a separate Node process.
+It received 38 observations across 36 topics, including a batch of 50 block
+additions and one removal. JaCoCo reported 255/255 lines and 88/88 branches,
+with zero misses per class across four classes. The distribution check compares
+the [monitoring matrix](SDK.md#monitoring-coverage) and event catalog against
+the source declarations. Test coverage measures executed code. It cannot
+establish which callbacks a particular server or third-party mod will emit.
+
+A local read-only timing check used 1,024 synthetic trade events and entity
+rows with IDs, position and HP. After five warmups, 50 full reads from a
+temporary in-memory filesystem gave the following timings while other tests
+were running. These figures exclude Java collection, file replacement, diffing
+and polling delay. Profile the game thread separately before deployment.
+
+| Rows | File bytes | Median (ms) | p95 (ms) |
+| ---: | ---: | ---: | ---: |
+| 100 | 144880 | 3.50 | 5.17 |
+| 1000 | 347380 | 5.49 | 7.92 |
+| 10000 | 2408380 | 45.09 | 65.69 |
+
+## Earlier counter-only validation (2.3.0 development)
 
 On 2026-12-14, local validation with Node.js 24.24.0, JDK 24 and HSQLDB
 2.3.4 passed 4,575 tests. All 96 executable TypeScript files reached 100%

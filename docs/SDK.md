@@ -58,7 +58,7 @@ format, and version when available.
 
 ## Commands and SDK reads
 
-The following commands target 2.2.0 with Decoder 2.5.0.
+The following commands target 2.3.0 with Decoder 2.5.1.
 Run `node scripts/starmade-db.mjs` after building, or use the installed
 executable from that build. Use a copy of a closed world.
 
@@ -263,7 +263,7 @@ connection. Choose a mode according to the data you need.
 | `geometry` | Region path, blueprint folder or archive. Supply a stable scope and optionally a previous revision and receiver ID for deltas. |
 | `smd3-slot` | Stable `{ size, readAt }` adapter and slot number. Reads only the slot table and the selected record. An empty slot returns `value: null`. |
 
-With Decoder 2.5.0, use `inspectEntityResource({kind:'geometry', source, scope})`
+With Decoder 2.5.1, use `inspectEntityResource({kind:'geometry', source, scope})`
 to obtain a full revision in `value` and the transfer decision in `update`.
 Supply the previous value as `previous` and the receiving revision token as
 `receiverId`. Change the scope when changing source or interpretation options.
@@ -1253,7 +1253,11 @@ await subscription.done;
   resumes from the new end. `unsupported` means a transaction was ambiguous,
   exceeded the decoder limits or contained an unsupported layout such as a
   string key. Refresh those tables too. A gap can span multiple transactions.
-- The first MiB of the checkpoint supplies column order. Each poll reads up
+- The first MiB of the checkpoint supplies column order. Before a new
+  world's first checkpoint, the observer can also read up to the first MiB
+  of the log at attachment to recover initial PUBLIC cached table definitions.
+  It does not replay old transactions. Missing or ambiguous layouts can still
+  trigger `unsupported`. Each poll reads up
   to 64 KiB of new data and checks up to 128 preceding bytes. The decoder
   bounds partial records at 1 MiB and transactions at 4,096 distinct keys.
   Poll every 10–60,000 ms. Listeners run serially and apply backpressure.
@@ -1267,7 +1271,7 @@ await subscription.done;
 
 ## Optional StarLoader activity
 
-The separate [server mod](https://github.com/blackcancer/StarMade-DB/tree/v2.3.0/mod)
+The separate [server mod](../mod/README.md)
 provides aggregated activity before a database commit may be visible.
 Start the reader after the first snapshot exists.
 
@@ -1289,3 +1293,202 @@ its baseline on recovery, epoch change or counter decrease. An unchanged
 file can mean an idle or stopped server. These hints carry no row IDs and
 a later listener can still cancel a proposed change. Use `watchChanges`
 for persisted row keys. Never infer a commit from a save or a mod signal.
+
+## Live state and server events
+
+Build the [optional companion](../mod/README.md) from this checkout and
+launch a dedicated test server with `-server` and the JVM option
+`-Dstarmadedb.live=true`. Client and single-player sessions cannot activate
+the companion. Use a trusted local service and the actual world directory
+name. The SDK opens no database connection for these three APIs.
+
+```js
+import { readLiveWorld, watchLiveWorld, watchServerEvents } from 'starmade-db';
+
+const source = { starmadeDir: '/srv/StarMade', worldName: 'world0' };
+const selection = { ...source, kinds: ['player', 'entity', 'fleet'] };
+const initial = await readLiveWorld(selection);
+console.log('Loaded resources', initial.rows.length);
+
+const state = await watchLiveWorld(selection, event => {
+    if (event.type === 'gap') return console.warn('Invalidate the view');
+    if (event.type === 'snapshot') return console.log('Replace view', event.rows.length);
+    for (const change of event.changes) {
+        if (change.type !== 'update') continue;
+        const { before, after } = change;
+        if (before.kind === 'player' && after.kind === 'player' && before.health !== after.health)
+            console.log('Health changed');
+        if (before.kind === 'fleet' && after.kind === 'fleet' && before.command !== after.command)
+            console.log('New fleet order');
+    }
+});
+const activity = await watchServerEvents({
+    ...source, topics: ['trade.buy', 'trade.sell', 'entity.overheat', 'inventory.full']
+}, batch => {
+    if (batch.type === 'gap') return console.warn('Source unavailable');
+    if (batch.type === 'reset') console.warn('Reconcile before applying retained events');
+    for (const event of batch.events) console.log(event.at, event.topic);
+});
+process.once('SIGINT', () => { state.close(); activity.close(); });
+await Promise.all([state.done, activity.done]);
+```
+
+### Scope and recovery
+
+- Each sample carries `world`, session `epoch`, sample number `seq` and Unix
+  milliseconds `at`. Key rows by world, kind and decimal string `id`. Keep IDs
+  and credits as strings to preserve all 64 bits. Never use a runtime ID as
+  a database key. The server may still have temporary IDs at callback time.
+- Use `kinds`, `ids` and `sector: [x,y,z]` together. Sector matches the current
+  sector, faction home or fleet target. Empty lists disable filtering.
+  The first sample, skipped sample, new session or recovery produces a full
+  `snapshot`. Apply `delta.changes` with `enter.after`, `update.before/after`
+  and `leave.before`. Leaving a view may mean unloading or crossing a filter
+  boundary. Sampling misses transient states and excludes unloaded objects.
+- `readLiveWorld` rejects missing or invalid data. Subscriptions signal
+  `gap` on failure, including stale, stopped, oversized or wrong-world files.
+  Drop cached views. The default `staleMs` is 15000. Polling defaults to
+  250 ms (`intervalMs` from 20 to 5000). Samples are limited to 32,768 rows
+  and 8 MiB including events. Consumers read the entire local file. Filters
+  provide no access control. Listeners run serially and errors reject `done`.
+- `watchServerEvents` delivers up to 1,024 retained events in order. Persist
+  `batch.cursor` (world, epoch, event id) **after** successful processing.
+  Pass it as `after` on restart. A `reset` means the cursor fell outside the
+  window or session. Rebuild from current state and treat retained events
+  as potentially overlapping. Deduplicate by world, epoch and event id.
+  The cursor advances even for batches with no matching topics. Use an
+  independent checkpoint for each filter. Event IDs and sample numbers differ.
+  Final events can be lost before a sample reaches disk. Use independent
+  durable storage for audit records.
+- Treat callbacks as observations. A later listener can cancel an action.
+  A permission check does not prove access or a permission change. Use
+  `watchChanges` and periodic authoritative reads to reconcile persisted data.
+
+### Server health and optional details
+
+Select `kinds: ['server']` for the singleton row with ID `"0"`. A sector
+filter excludes this row. Heap used, committed and maximum are in bytes.
+`uptimeMs` is JVM uptime. `sampleIntervalMs` measures elapsed time between
+successful samples with a monotonic clock and starts at zero. It includes
+scheduler delays. `shutdownSeconds` is the raw server shutdown setting.
+These changing values can generate updates even in an empty world.
+
+Player `access` reports admin, creative and god mode flags, faction rank
+and the exact permission mask. A faction's `roles` array holds decimal
+permission masks by rank index. `admin.lists` reports initial list sizes
+and subsequent size changes. Entries can be expired or replaced without a
+size change. The counters cannot establish who was banned or by whom.
+
+With `-Dstarmadedb.inventory=true`, player `inventory` maps item type strings
+to decimal totals including sub-stacks. An empty object means no stacks.
+An absent field means the inventory was not sampled. Compare the union of
+keys across samples. Treat special game count values separately. With
+`-Dstarmadedb.edits=true`, block and logic callbacks include individual
+structure indices. A large build can exhaust the live replay window.
+Direct shop purchases and sales in 0.304.7 changed the player's credits and
+inventory without emitting `trade.buy` or `trade.sell`. Watch both fields for
+balance changes. A delta alone cannot identify a trade or its counterparty.
+
+With `-Dstarmadedb.industry=true`, `factory.output` reports item type and
+quantity for the identified inventory and its holder’s runtime ID. Treat it
+as a production observation. The game also calls the listener for remaining
+ingredients. The observer only accepts objects from the recipe's output
+arrays. Group output by session epoch, holder `runtimeId` and `inventory`.
+Two players can have the same personal refinery inventory index. The
+holder runtime ID differs from a persistent player database ID. A personal
+refinery can run before the player's spawn callback. These events cannot
+establish resource consumption, subsequent transfer or persistence. This option uses the two-method factory
+listener contract in 0.304.7. Recheck that interface on game upgrades.
+
+### Reading saved events
+
+With `-Dstarmadedb.archive=true` the companion writes independent JSON chunks.
+Use the epoch from the live snapshot or a previous checkpoint. A scan lists
+files once, reads in numeric event order and rejects malformed or overlapping
+chunks. Store the end ID only after processing the returned events.
+
+```js
+import { readLiveWorld, replayServerEvents } from 'starmade-db';
+
+const source = { starmadeDir: '/srv/StarMade', worldName: 'world0' };
+const { epoch } = await readLiveWorld(source);
+for await (const batch of replayServerEvents({ ...source, epoch, after: 0 })) {
+    if (batch.missing) console.warn('Missing IDs', batch.missing);
+    console.log('Through', batch.end, 'events', batch.events.length);
+}
+```
+
+`missing` counts skipped IDs since the requested checkpoint or preceding
+batch. `dropped` counts producer evictions for the entire saved chunk.
+These counts can overlap. A missing tail cannot be detected until a later
+chunk arrives. Repeat scans with the previous end ID and deduplicate by
+world, epoch and event ID when combining archived and live events. The
+archive stores callbacks only. Keep snapshots separately if needed.
+
+### Monitoring coverage
+
+The following matrix covers every current SDK model. The database column
+lists candidates for journal invalidation and periodic rereads. For a broad
+subscription pass `tables: Object.keys(ModelClasses)` in JavaScript. Reconcile
+on resync even if a callback never arrived.
+
+| Domain | Sample or signal | Database tables | Limits and consumer action |
+| --- | --- | --- | --- |
+| Structures | Entity type, UID, runtime ID, sector, local position, faction, docked flag, block count, overheating, optional HP and max HP | `ENTITIES` | DynMap should reread dimensions and docking parent. Enable edits for block indices and logic connections. |
+| Players | Sector, faction, health, credits, kills, deaths, ping, access flags, faction rank and lifecycle | `PLAYERS` | Admin should resolve names privately and refresh account data separately. |
+| Territory | Loaded sectors, active state, protection, system claims, planet generation | `SECTORS`, `SYSTEMS` | Reread system ownership and resources. No full terrain stream. |
+| Fleets | Cached fleet members in order, current command and target, attacks | `FLEETS`, `FLEET_MEMBERS` | Refresh route details and unloaded members. Orders can change twice between samples. |
+| Economy | Buy and sell observations, total and delivery cost | `TRADE_NODES`, `TRADE_HISTORY` | Refresh price lists and trade history before accounting. |
+| Items | Optional player inventory totals, pickup, failed pickup and metadata insertion | `SECTORS_ITEMS` | The table contains free sector items. Sampled stocks cannot identify every transfer. |
+| Factions and NPCs | Home ID and sector, member count, role masks, NPC and open flags, relations and diplomacy | `NPC_STATS` | Resolve offline rosters and names separately. |
+| Visibility | No direct feed | `VISIBILITY` | Apply each viewer's permissions before sending map data. |
+| Infrastructure | No dedicated row feed | `EFFECTS`, `FTL`, `MINES` | Refresh affected overlays after commits. |
+| Messaging | No message content exported | `PLAYER_MESSAGES` | Restrict even metadata to authorized services. |
+| Database internals | No direct feed | `ID_GEN_TABLE` | Refresh only for database maintenance. |
+
+These are integration recommendations for Admin and DynMap. The SDK does
+not activate subscriptions in either application. Use operational tooling for
+disk space, individual tick latency, logs, backups and configuration.
+Use separate authorized sources for moderator actions and complete access
+policies. A fresh sample alone cannot prove that every subsystem is healthy.
+
+### Server event catalog
+
+Each event has a numeric `id`, Unix milliseconds `at`, a `topic` and a string
+map `fields`. Missing callback objects can yield only `incomplete: "true"`.
+Ignore unfamiliar topics and fields for forward compatibility. The shipyard
+state is a build-specific label. PRE and POST are separate observations.
+
+| Topics | Fields |
+| --- | --- |
+| `player.join`, `player.spawn`, `player.death`, `blueprint.request` | playerId |
+| `player.leave`, `player.leaveFaction` | playerId, faction |
+| `player.damage` | playerId, amount |
+| `player.sector` | playerId, fromRuntimeId, toRuntimeId |
+| `player.joinFaction` | playerId, from, to |
+| `inventory.pickup` | playerId, item, count, phase |
+| `inventory.full` | playerId, item, count |
+| `inventory.putMeta` | item, slot (inventory index) |
+| `faction.create` | faction |
+| `faction.relation` | from, to, previous, relation |
+| `npc.action` | diplomacyId, points |
+| `npc.reaction` | diplomacyId, index |
+| `system.claim` | systemId, faction (0 when unclaimed) |
+| `trade.buy`, `trade.sell` | buyerId, sellerId, total, delivery |
+| `fleet.load`, `fleet.unload` | fleetId |
+| `fleet.attacked` | fleetId, entityId |
+| `entity.spawn`, `entity.load`, `entity.unload`, `entity.overheat` | entityId |
+| `entity.jump` | entityId, x, y, z (destination) |
+| `entity.reboot` | entityId, fast |
+| `entity.faction` | runtimeId, from, to |
+| `entity.blocks` | entityId, added, removed (per sample, -1 ID can aggregate overflow) |
+| `block.access` | entityId, owner, visitor, allowed |
+| `shipyard.state` | entityId, state |
+| `sector.generate` | sectorId, systemId, type |
+| `planet.create` | sectorId, type |
+| `sector.unload` | sectorId |
+| `world.save` | phase |
+| `block.add`, `block.remove` | entityId, item, index, orientation |
+| `logic.connect`, `logic.disconnect` | entityId, from, to, item |
+| `admin.lists` | admins, blockedNames, blockedAccounts, blockedIps, allowedNames, allowedAccounts, allowedIps |
+| `factory.output` | runtimeId, inventory, item, count |

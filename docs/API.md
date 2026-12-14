@@ -7,9 +7,11 @@ StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan insp
 For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
 to avoid starting the native bridge.
 
-## Change subscriptions (2.3.0)
+## Change subscriptions in 2.3.0
 
 Use [watchChanges](SDK.md#observing-external-commits) for committed database keys and [watchServerSignals](SDK.md#optional-starloader-activity) for aggregated server activity. Both return a handle with `close()` and `done`.
+
+The [live monitoring guide](SDK.md#live-state-and-server-events) covers one-shot reads with `readLiveWorld`, filtered snapshots and deltas with `watchLiveWorld`, and replay with `watchServerEvents`. The latter two use the same subscription handle. Use `replayServerEvents` for saved chunks from a single session.
 
 ## Transaction and cache changes in 2.2.0
 
@@ -56,7 +58,7 @@ delays the next row. See the [sink measurements](PERFORMANCE.md#export-sink-timi
 Follow [installation requirements](../README.md#requirements-and-installation). Set
 `JAVA_HOME` to a JDK when compiling the native bridge and `HSQLDB_JAR` to the game driver,
 for example `/srv/StarMade/lib/hsqldb.jar`. This checkout also requires its sibling
-`StarMade-Decoder` project at `v2.5.0`, installed and built. Use an isolated
+`StarMade-Decoder` project at `v2.5.1`, installed and built. Use an isolated
 database copy for development and tests.
 
 ## Reference and exports
@@ -71,7 +73,7 @@ Import runtime classes from `starmade-db`. Supported subpaths are `starmade-db/c
 
 The SDK can read binary cells with structured diagnostics, apply edits against
 an observed revision, and inspect an entity alongside a caller-selected
-resource using StarMade-Decoder 2.5.0. See the [SDK guide](SDK.md).
+resource using StarMade-Decoder 2.5.1. See the [SDK guide](SDK.md).
 
 ### Diagnostics without importing the bridge
 

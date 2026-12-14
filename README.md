@@ -2,11 +2,11 @@
 
 TypeScript / ESM library for reading and managing StarMade’s HSQLDB data through JDBC. It provides connection pools, parameterized queries, transactions, schema analysis, caching, metrics, and table models/controllers.
 
-Version 2.3.0 adds [external commit notifications](docs/SDK.md#observing-external-commits) and [optional StarLoader activity](docs/SDK.md#optional-starloader-activity). Both are disabled by default.
+Version 2.3.0 adds [external commit notifications](docs/SDK.md#observing-external-commits) and optional [live monitoring](docs/SDK.md#live-state-and-server-events). See the [companion setup](mod/README.md).
 
 ## StarMade-DB 2.3.0
 
-This release includes Decoder 2.5.0, projected fleet reads, resumable
+This release includes Decoder 2.5.1, projected fleet reads, resumable
 exports, geometry revisions and atomic binary edits.
 
 **Upgrade to Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ before installing.** Node 24 is
@@ -48,7 +48,7 @@ to avoid starting the native bridge.
 - Java with a matching JDK when the native `java` dependency must be compiled. Set `JAVA_HOME` to that JDK; a JRE alone does not provide JNI headers.
 - A C/C++ compiler and Python for native dependency compilation.
 - StarMade’s `hsqldb.jar`, matching the database version.
-- For source builds only, the sibling `../StarMade-Decoder` checkout at tag `v2.5.0`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
+- For source builds only, the sibling `../StarMade-Decoder` checkout at tag `v2.5.1`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
 
 For a source build, switch to Node 24 with `nvm use` if you use nvm.
 Reinstall dependencies after changing Node versions to rebuild the native Java bridge.

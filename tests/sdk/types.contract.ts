@@ -182,3 +182,31 @@ await watchServerSignals('.', event => {
 });
 // @ts-expect-error Unsupported database table.
 await watchChanges({starmadeDir: '.', worldName: 'world0', tables: ['UNKNOWN']}, () => {});
+
+import { readLiveWorld, watchLiveWorld, watchServerEvents, type ActivityCursor } from '../../src/core/index.js';
+const liveOptions = {starmadeDir: '.', worldName: 'world0'};
+for (const row of (await readLiveWorld(liveOptions)).rows) {
+    if (row.kind === 'player') {
+        row.credits.toUpperCase();
+        // @ts-expect-error Player rows have no fleet order.
+        row.command;
+    }
+}
+await watchLiveWorld(liveOptions, event => {
+    if (event.type === 'delta') event.changes.forEach(change => {
+        if (change.type === 'update') change.before.id.toUpperCase();
+    });
+});
+let checkpoint: ActivityCursor | undefined;
+await watchServerEvents(liveOptions, batch => {
+    if (batch.type !== 'gap') checkpoint = batch.cursor;
+});
+await watchServerEvents({...liveOptions, after: checkpoint}, () => {});
+// @ts-expect-error Database identifiers must remain exact strings.
+await readLiveWorld({...liveOptions, ids: [42]});
+import { replayServerEvents } from '../../src/core/index.js';
+for await (const chunk of replayServerEvents({...liveOptions, epoch: '00000000-0000-0000-0000-000000000000'})) {
+    chunk.missing.toFixed();
+    // @ts-expect-error A historical chunk has no live subscription cursor.
+    chunk.cursor;
+}

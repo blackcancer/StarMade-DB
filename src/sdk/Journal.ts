@@ -35,6 +35,31 @@ function fields(text:string){
     return quoted || depth ? [] : values;
 }
 
+/** Recover StarMade's initial PUBLIC definitions before the first checkpoint.
+ * Only accept complete records from the initial schema setup. Fail closed on
+ * repeated definitions or unsupported schema changes in the sampled prefix.
+ */
+function initialDefinitions(prefix:string){
+    const definitions=new Map<string,string>();
+    let active=false;
+    const lines=prefix.split('\n');
+    lines.pop();
+    for(const raw of lines){
+        const line=raw.replace(/\r$/,'').toUpperCase();
+        if(/^(?:\/\*C\d+\*\/|SET SCHEMA )/.test(line)){
+            active=/^(?:\/\*C\d+\*\/)?SET SCHEMA PUBLIC$/.test(line);
+            continue;
+        }
+        if(!active) continue;
+        const create=/^CREATE CACHED TABLE (\w+)\((.*)\)$/.exec(line);
+        if(create){
+            if(definitions.has(create[1])) return '';
+            definitions.set(create[1],'CREATE CACHED TABLE PUBLIC.'+create[1]+'('+create[2]+')');
+        }else if(!/^(?:SET (?:DATABASE|FILES) |CREATE (?:UNIQUE )?INDEX |ALTER TABLE \w+ ADD CONSTRAINT |INSERT INTO |DELETE FROM |COMMIT$)/.test(line)) return '';
+    }
+    return [...definitions.values()].join('\n');
+}
+
 /** Resolve physical INSERT order from the checkpoint, never from model order. */
 function layouts(script:string){
     const columns=new Map<string,string[]>();
@@ -70,8 +95,9 @@ export class Journal {
     /** Pending text between reads. */
     private partial='';
     /** Start at a known boundary or discard the first incomplete transaction. */
-    constructor(private readonly tables:readonly TableName[],script:string,uncertain:boolean){
+    constructor(private readonly tables:readonly TableName[],script:string,uncertain:boolean,prefix=''){
         this.columns=layouts(script);
+        if(!this.columns.size) this.columns=layouts(initialDefinitions(prefix));
         this.uncertain=uncertain;
     }
 

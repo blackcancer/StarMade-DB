@@ -11,10 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.3.0] – 2026-12-14
 
+### Changed
+
+- Bundle StarMade-Decoder 2.5.1 for dense SMD3 v2 records and historical block orientations.
+
 ### Added
 
 - Opt-in `watchChanges()` for external HSQLDB commits, numeric row keys and resync notices.
 - Optional StarLoader activity counters via `watchServerSignals()`. Build the server mod separately.
+- Dedicated-server-only StarLoader snapshots and 42 server event topics. Use `readLiveWorld()`, `watchLiveWorld()`, `watchServerEvents()` and `replayServerEvents()` with the separately built 0.2.0 companion.
+- Optional factory output, block and logic events, player inventory totals and local archive chunks. Live views include JVM health, access flags and faction role masks.
+
+### Performance
+
+- The optional server companion reuses unchanged event history across snapshots and writes UTF-8 bytes directly. The sampling interval, archive and SDK format are unchanged.
 
 ## [2.2.0] – 2026-12-12
 

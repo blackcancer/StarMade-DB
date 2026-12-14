@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 
 const readJSON = path => JSON.parse(readFileSync(path, 'utf8'));
 const manifest = readJSON('package.json');
+const companion = readJSON('mod/mod.json');
+assert.equal(companion.client_mod, false, 'The monitoring companion must never be a client mod');
+assert.equal(companion.server_mod, true, 'The monitoring companion requires a dedicated server');
 const lock = readJSON('package-lock.json');
 assert.equal(lock.version, manifest.version, 'Root lockfile version');
 assert.equal(lock.packages[''].version, manifest.version, 'Root locked package version');
@@ -44,9 +47,23 @@ if (process.argv[2]) {
         (gameFiles.test(path) && path !== 'dist/native/StarMadeJdbcRows.class'));
     assert.deepEqual(rejected, [], 'Proprietary paths or unexpected sources and binaries in npm');
     for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'dist/sdk/Doctor.js', 'dist/sdk/Doctor.d.ts', 'dist/native/StarMadeJdbcRows.class',
-        'scripts/starmade-db.mjs', 'scripts/read-worker.mjs', 'dist/sdk/ReadWorker.js', 'dist/sdk/Changes.js', 'dist/sdk/Journal.js', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
+        'scripts/starmade-db.mjs', 'scripts/read-worker.mjs', 'dist/sdk/ReadWorker.js', 'dist/sdk/Changes.js', 'dist/sdk/LiveWorld.js', 'dist/sdk/LiveWorld.d.ts', 'dist/sdk/Journal.js', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
         assert.ok(files.includes(path), `Missing npm package file ${path}`);
     }
     console.log(`Verified ${files.length} npm package files.`);
 }
 console.log(`Verified ${tracked.length} tracked files and version ${manifest.version}.`);
+
+// Require an explicit monitoring decision for every SDK table and companion topic.
+const guide = readFileSync('docs/SDK.md', 'utf8');
+const java = readFileSync('mod/Signals.java', 'utf8');
+const models = readFileSync('src/tables/index.ts', 'utf8').split('export const ModelClasses = {')[1].split('} as const')[0];
+const names = (text, pattern) => [...new Set([...text.matchAll(pattern)].map(match => match[1]))].sort();
+const matrix = guide.split('### Monitoring coverage')[1].split('### Server event catalog')[0];
+const catalog = guide.split('### Server event catalog')[1].split('\n## ')[0];
+const topics = names(java, /(?:observe\(\w+\.class,|record\()\s*"([a-z]+\.[a-zA-Z]+)"/g);
+const tables = names(models, /^\s*([A-Z_]+):/gm);
+assert.ok(topics.length && tables.length);
+assert.deepEqual(names(matrix, /`([A-Z_]+)`/g), tables, 'Document monitoring limitations for each SDK model');
+assert.deepEqual(names(catalog, /`([a-z]+\.[a-zA-Z]+)`/g), topics, 'Document each StarLoader event');
+console.log(`Checked ${tables.length} monitoring entries and ${topics.length} topics.`);
