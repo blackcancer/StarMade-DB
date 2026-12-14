@@ -41,15 +41,23 @@ jobs:
           npm pkg set name=@blackcancer/starmade-db publishConfig.registry=https://npm.pkg.github.com
           npm pack --ignore-scripts --json --pack-destination .. > ../pack.json
           cd ..
-          node scripts/check-release.mjs release.tgz pack.json
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import { readFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, writeFileSync } from 'node:fs';
 
           const [pack] = JSON.parse(readFileSync('pack.json', 'utf8'));
           assert.equal(pack.name, '@blackcancer/starmade-db');
           assert.equal(pack.version, process.env.RELEASE_VERSION);
-          const files = pack.files.map(entry => entry.path);
+          // npm 11 masks UUIDs in JSON output. Verify the actual archive paths.
+          const archive = `blackcancer-starmade-db-${pack.version}.tgz`;
+          const files = execFileSync('tar', ['-tzf', archive], {encoding: 'utf8'})
+            .trimEnd().split('\n').map(path => {
+              assert.match(path, /^package\//);
+              return path.slice(8);
+            });
+          assert.equal(files.length, pack.files.length);
+          writeFileSync('archive.json', JSON.stringify([{...pack, files: files.map(path => ({path}))}]));
           const prohibited = files.filter(path =>
             /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i.test(path) ||
             (/\.(?:java|jar|zip|tgz|class|node|dll|so|dylib|ent|smd[0-3]|sment)$/i.test(path) &&
@@ -60,6 +68,7 @@ jobs:
             assert.ok(files.includes(path), `Missing ${path}`);
           }
           JS
+          node scripts/check-release.mjs release.tgz archive.json
       - name: Publish and verify the linked registry package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
