@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] – 2026-12-14
+
+### Added
+
+- Opt-in `watchChanges()` for external HSQLDB commits, numeric row keys and resync notices.
+- Optional StarLoader activity counters via `watchServerSignals()`. Build the server mod separately.
+
 ## [2.2.0] – 2026-12-12
 
 **Requires Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+.** Reinstall native dependencies

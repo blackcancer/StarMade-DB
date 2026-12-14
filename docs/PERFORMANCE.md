@@ -1023,3 +1023,24 @@ of seven samples after one warm-up, measured while validation was running.
 |---|---:|---:|---:|
 | Node 22.12.0 | 88.53 | 12.81 | 6.91× |
 | Node 24.24.0 | 128.84 | 11.09 | 11.62× |
+
+## External change notifications
+
+After building the SDK, run `node tools/benchmark-changes.mjs`. The probe
+appends 30 synthetic one-row transactions per setting with staggered delays.
+It checks each exact ID and measures from the start of the append through
+the listener, including filesystem time. On Linux x64 and Node.js 24.24.0
+during validation on 2026-12-14, the results were as follows.
+
+| Poll interval | Median | p95 | Event loop delay p99 (1 ms resolution) |
+| --- | --- | --- | --- |
+| 20 ms | 10.43 ms | 21.17 ms | 1.85 ms |
+| 250 ms | 135.85 ms | 241.59 ms | 1.86 ms |
+
+This probe excludes game and JDBC buffering. It measures sparse writes on
+a local filesystem. Slower listeners, journal backlog and busy storage can
+increase latency. At 250 ms the observer reads at most 64 KiB of new data
+per tick (about 256 KiB/s before processing overhead). Choose a shorter
+interval for busier journals and reconcile after gaps. The observer uses
+bounded asynchronous reads and parses on the Node thread. These measurements
+do not establish a latency guarantee under sustained write load.

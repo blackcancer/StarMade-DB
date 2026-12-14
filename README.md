@@ -2,7 +2,9 @@
 
 TypeScript / ESM library for reading and managing StarMade’s HSQLDB data through JDBC. It provides connection pools, parameterized queries, transactions, schema analysis, caching, metrics, and table models/controllers.
 
-## StarMade-DB 2.2.0
+Version 2.3.0 adds [external commit notifications](docs/SDK.md#observing-external-commits) and [optional StarLoader activity](docs/SDK.md#optional-starloader-activity). Both are disabled by default.
+
+## StarMade-DB 2.3.0
 
 This release includes Decoder 2.5.0, projected fleet reads, resumable
 exports, geometry revisions and atomic binary edits.
@@ -11,10 +13,10 @@ exports, geometry revisions and atomic binary edits.
 recommended. Rebuild the native bridge when changing Node versions.
 
 ```sh
-npm install starmade-db@2.2.0
+npm install https://github.com/blackcancer/StarMade-DB/releases/download/v2.3.0/starmade-db-2.3.0.tgz
 ```
 
-The npm package bundles Decoder
+The GitHub release archive bundles Decoder
 and the native bridge sources. The JDK, build tools and HSQLDB driver
 are still required. See the [upgrade notes](docs/API.md#reviewing-compatibility-against-v210)
 and [SDK commands](docs/SDK.md#commands-and-sdk-reads).

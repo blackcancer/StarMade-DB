@@ -163,3 +163,22 @@ const sphereMarker = (await db.nearbySectors({x:0,y:0,z:0,radius:1})).rows[0];
 sphereMarker.NAME;
 // @ts-expect-error An explained projection must use the selected table's columns.
 await db.explainSelect('FLEETS',['UID']);
+
+import { watchChanges, watchServerSignals } from '../../src/core/index.js';
+const subscription = await watchChanges({starmadeDir: '.', worldName: 'world0', tables: ['ENTITIES']}, event => {
+    if (event.type === 'commit') {
+        const key: string = event.changes[0].key.ID;
+        void key;
+    } else {
+        const reason: 'gap' | 'reconnected' | 'unsupported' = event.reason;
+        void reason;
+    }
+});
+subscription.close();
+await subscription.done;
+await watchServerSignals('.', event => {
+    // @ts-expect-error StarLoader counters can never confirm an SQL transaction.
+    event.changes;
+});
+// @ts-expect-error Unsupported database table.
+await watchChanges({starmadeDir: '.', worldName: 'world0', tables: ['UNKNOWN']}, () => {});

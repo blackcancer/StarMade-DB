@@ -7369,6 +7369,128 @@ SQL types accepted by each SDK storage category.
 const storage: Record<DataType, readonly string[]> = {
 ```
 
+## src/sdk/Changes.ts
+
+### regular
+
+Open only regular files in the trusted world. Never follow final symlinks or block on pipes.
+
+[Source](../../src/sdk/Changes.ts#L32)
+
+```typescript
+async function regular(path:string)
+```
+
+### bytes
+
+Fixed-size reads avoid loading the existing log or buffering an unbounded backlog.
+
+[Source](../../src/sdk/Changes.ts#L45)
+
+```typescript
+async function bytes(file:Awaited<ReturnType<typeof open>>,start:number,count:number)
+```
+
+### Cursor
+
+Keep only a cursor, a short continuity check and the current transaction between polls.
+
+[Source](../../src/sdk/Changes.ts#L52)
+
+```typescript
+class Cursor {
+```
+
+### Cursor.generation
+
+Last observed file generation.
+
+[Source](../../src/sdk/Changes.ts#L54)
+
+```typescript
+private generation='';
+```
+
+### Cursor.offset
+
+First unread byte in the current log.
+
+[Source](../../src/sdk/Changes.ts#L56)
+
+```typescript
+private offset=0;
+```
+
+### Cursor.tail
+
+Last bytes before the cursor detect truncate-and-regrow.
+
+[Source](../../src/sdk/Changes.ts#L58)
+
+```typescript
+private tail='';
+```
+
+### Cursor.journal
+
+Decoder for the current checkpoint.
+
+[Source](../../src/sdk/Changes.ts#L60)
+
+```typescript
+private journal!:Journal;
+```
+
+### Cursor.constructor
+
+Bind the observer to an index directory and immutable table selection.
+
+[Source](../../src/sdk/Changes.ts#L62)
+
+```typescript
+constructor(private readonly root:string,private readonly tables:readonly TableName[])
+```
+
+### Cursor.poll
+
+Attach at EOF on startup and after discontinuities. Never replay historical changes.
+
+[Source](../../src/sdk/Changes.ts#L65)
+
+```typescript
+async poll()
+```
+
+### kinds
+
+Server activity counter names, in wire order.
+
+[Source](../../src/sdk/Changes.ts#L110)
+
+```typescript
+const kinds=['playerSector','entityFaction','fleetCache','sectorUnload','worldSave'] as const;
+```
+
+### snapshot
+
+Read and validate a bounded, atomically replaced mod snapshot.
+
+[Source](../../src/sdk/Changes.ts#L118)
+
+```typescript
+async function snapshot(path:string)
+```
+
+### subscribe
+
+Poll without overlapping callbacks. Signal one gap per uninterrupted IO outage.
+
+[Source](../../src/sdk/Changes.ts#L151)
+
+```typescript
+function subscribe<T>(intervalMs:number,listener:(batch:T)=>void|Promise<void>,poll:()=>Promise<T[]>,gap:()=>T)
+```
+
 ## src/sdk/Diagnostics.ts
 
 ### shareable
@@ -7447,6 +7569,98 @@ Operations for one non-null scalar type. Use where for IS NULL.
 
 ```typescript
 type Condition<V> =
+```
+
+## src/sdk/Journal.ts
+
+### fields
+
+Split unquoted top-level fields, respecting SQL strings, arrays and type arguments.
+
+[Source](../../src/sdk/Journal.ts#L20)
+
+```typescript
+function fields(text:string)
+```
+
+### layouts
+
+Resolve physical INSERT order from the checkpoint, never from model order.
+
+[Source](../../src/sdk/Journal.ts#L39)
+
+```typescript
+function layouts(script:string)
+```
+
+### keyOf
+
+Parse key equalities or positional literals. Ambiguous layouts require a refresh.
+
+[Source](../../src/sdk/Journal.ts#L48)
+
+```typescript
+function keyOf(table:TableName,columns:string[],insert:boolean,text:string)
+```
+
+### Journal.columns
+
+Physical column names by table.
+
+[Source](../../src/sdk/Journal.ts#L63)
+
+```typescript
+private readonly columns:Map<string,string[]>;
+```
+
+### Journal.pending
+
+Transaction-local net effects, bounded even when a writer streams huge batches.
+
+[Source](../../src/sdk/Journal.ts#L65)
+
+```typescript
+private readonly pending=new Map<string,RowChange>();
+```
+
+### Journal.uncertain
+
+Incomplete or unrecognized transaction.
+
+[Source](../../src/sdk/Journal.ts#L67)
+
+```typescript
+private uncertain:boolean;
+```
+
+### Journal.publicSchema
+
+Schema selected by the current HSQLDB session.
+
+[Source](../../src/sdk/Journal.ts#L69)
+
+```typescript
+private publicSchema=true;
+```
+
+### Journal.partial
+
+Pending text between reads.
+
+[Source](../../src/sdk/Journal.ts#L71)
+
+```typescript
+private partial='';
+```
+
+### Journal.record
+
+Fold row pairs by key and degrade unsupported statements to a resync.
+
+[Source](../../src/sdk/Journal.ts#L111)
+
+```typescript
+private record(sql:string)
 ```
 
 ## src/sdk/Offline.ts

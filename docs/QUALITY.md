@@ -13,6 +13,21 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
+## External changes and server activity (2.3.0)
+
+On 2026-12-14, local validation with Node.js 24.24.0, JDK 24 and HSQLDB
+2.3.4 passed 4,575 tests. All 96 executable TypeScript files reached 100%
+lines and branches individually. The JSDoc check covered 5,684 declarations,
+including private members. The package checks passed in both consumer layouts.
+
+The separate JVM in `tests/sdk/changes.test.ts` writes to a disposable database.
+Assertions cover exact keys, commit, rollback, checkpoint recovery and shutdown.
+See [notification latency](PERFORMANCE.md#external-change-notifications).
+The separate `mod/verify.sh` gate exercised the installed StarLoader API with
+synthetic events and a Node consumer. JaCoCo 0.8.13 reported zero missed
+lines or branches in both companion classes. A live multiplayer session
+remains untested. No game sources or server JARs are distributed.
+
 ## Version 2.2.0
 
 The final release candidate passed 4,567 tests on each runtime. The

@@ -28,7 +28,7 @@ try {
             symlinkSync(resolve('node_modules',name), join(modules,name),'junction');
         }
         writeFileSync(join(cwd,'package.json'),'{"type":"module"}');
-        const example = `import { idWindow, leanModules, admission, probeDue, shareReport, assessSchema, BulkInsertError, diffByteWindows, type TableKey, type Projection, type StructuralSnapshot, prefetchOne, semanticDiff, shareDiagnostic, writeJsonReport, diffSchema, HSQLManager, QueryExecutor, createTestWorld, withDatabase } from 'starmade-db';
+        const example = `import { watchChanges, watchServerSignals, idWindow, leanModules, admission, probeDue, shareReport, assessSchema, BulkInsertError, diffByteWindows, type TableKey, type Projection, type StructuralSnapshot, prefetchOne, semanticDiff, shareDiagnostic, writeJsonReport, diffSchema, HSQLManager, QueryExecutor, createTestWorld, withDatabase } from 'starmade-db';
 import assert from 'node:assert/strict';
 import { doctor } from 'starmade-db/doctor';
 import {createReadWorker} from 'starmade-db/worker';
@@ -37,6 +37,8 @@ assert.equal(typeof blueprintPreview().inspect,'function');
 assert.equal(typeof prepareCataloguePatch,'function');
 assert.equal((await processDocuments([]).next()).done,true);
 assert.equal(typeof doctor,'function');
+assert.equal(typeof watchChanges,'function');
+assert.equal(typeof watchServerSignals,'function');
 const world = await createTestWorld();
 try {
     await world.seedFleet();

@@ -21,7 +21,7 @@ assert.equal(manifest.repository.url, repository + '.git');
 assert.equal(manifest.bugs.url, repository + '/issues');
 assert.equal(manifest.homepage, repository + '#readme');
 
-const javaSources = new Set(['native/StarMadeJdbcRows.java', 'scripts/CompileJdbcRows.java']);
+const javaSources = new Set(['native/StarMadeJdbcRows.java', 'scripts/CompileJdbcRows.java', 'mod/Signals.java', 'mod/VerifySignals.java']);
 const gamePaths = /(?:^|\/)(?:starmade[ _-]+src|star-made[ _-]+src|org\/schema|com\/bulletphysics)(?:\/|$)/i;
 const gameFiles = /\.(?:jar|zip|tgz|gz|class|ent|smd[0-3]|sment|smbp[hlm]|smbmm|smskin)$/i;
 
@@ -30,7 +30,7 @@ const rejected = tracked.filter(path => gamePaths.test(path) || gameFiles.test(p
     (/\.java$/i.test(path) && !javaSources.has(path)));
 assert.deepEqual(rejected, [], 'Proprietary paths, game files and unexpected Java sources in Git');
 for (const path of javaSources) {
-    assert.ok(tracked.includes(path), `Expected repository-owned JDBC source ${path}`);
+    assert.ok(tracked.includes(path), `Expected repository-owned Java source ${path}`);
     const source = readFileSync(path, 'utf8');
     assert.doesNotMatch(source, /(?:\borg\.schema\.|\bcom\.bulletphysics\.|\b(?:CFR|JD-Core|FernFlower)\b)/i,
         `Possible game source in ${path}`);
@@ -44,7 +44,7 @@ if (process.argv[2]) {
         (gameFiles.test(path) && path !== 'dist/native/StarMadeJdbcRows.class'));
     assert.deepEqual(rejected, [], 'Proprietary paths or unexpected sources and binaries in npm');
     for (const path of ['dist/core/index.js', 'dist/core/index.d.ts', 'dist/sdk/Doctor.js', 'dist/sdk/Doctor.d.ts', 'dist/native/StarMadeJdbcRows.class',
-        'scripts/starmade-db.mjs', 'scripts/read-worker.mjs', 'dist/sdk/ReadWorker.js', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
+        'scripts/starmade-db.mjs', 'scripts/read-worker.mjs', 'dist/sdk/ReadWorker.js', 'dist/sdk/Changes.js', 'dist/sdk/Journal.js', 'docs/SDK.md', 'docs/api/reference.md', 'docs/api/internal.md']) {
         assert.ok(files.includes(path), `Missing npm package file ${path}`);
     }
     console.log(`Verified ${files.length} npm package files.`);

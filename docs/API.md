@@ -7,6 +7,10 @@ StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan insp
 For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
 to avoid starting the native bridge.
 
+## Change subscriptions (2.3.0)
+
+Use [watchChanges](SDK.md#observing-external-commits) for committed database keys and [watchServerSignals](SDK.md#optional-starloader-activity) for aggregated server activity. Both return a handle with `close()` and `done`.
+
 ## Transaction and cache changes in 2.2.0
 
 Use [transaction controllers](SDK.md#transaction-controllers-and-cache-policies)

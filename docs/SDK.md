@@ -1209,3 +1209,83 @@ enough for both copies of the input. The regular binder handles validated
 values if the helper was unavailable at JVM setup. The statement timeout,
 transaction rollback, row-count checks and 1–1000 row limit still apply.
 Omit the flag for mixed types, dates, buffers and numeric setters.
+
+## Observing external commits
+
+Available since 2.3.0. No subscription runs by default.
+Use a trusted local server directory with plain HSQLDB 2.3.4 file logging.
+The observer opens the existing `index/.script` and `index/.log` for reading.
+It never connects to the live database, acquires a JDBC lock, installs triggers
+or modifies game files. Start it while the journal is present.
+
+```js
+import { watchChanges } from 'starmade-db';
+
+const subscription = await watchChanges({
+    starmadeDir: '/srv/StarMade',
+    worldName: 'world0',
+    tables: ['ENTITIES', 'PLAYERS', 'FLEETS', 'SECTORS'],
+    intervalMs: 250
+}, batch => {
+    if (batch.type === 'resync') {
+        console.warn('Refresh these tables from a consistent copy', batch.tables, batch.reason);
+        return;
+    }
+    for (const { table, type, key } of batch.changes) {
+        console.log(table, type, key);
+    }
+});
+process.once('SIGINT', () => subscription.close());
+await subscription.done;
+```
+
+- Start at the current end of the journal. Build an initial view separately.
+  Use these events to invalidate cached rows. Rebuild from a consistent snapshot
+  when indicated. Never open a second file database on an active world.
+- A `commit` contains the net effect on selected keys up to one visible COMMIT
+  record. SQL rollback discards the batch. A delete and insert on the same
+  key yields `update`. Moving a key produces separate delete and insert entries.
+  Numeric keys are decimal strings, including all components of composite keys.
+  No column values are sent. A movement and a faction change can both appear
+  as an ENTITIES update.
+- On `gap`, mark the view stale. On `reconnected` (including a changed checkpoint,
+  rotation or detected truncation), refresh the selected tables. The observer
+  resumes from the new end. `unsupported` means a transaction was ambiguous,
+  exceeded the decoder limits or contained an unsupported layout such as a
+  string key. Refresh those tables too. A gap can span multiple transactions.
+- The first MiB of the checkpoint supplies column order. Each poll reads up
+  to 64 KiB of new data and checks up to 128 preceding bytes. The decoder
+  bounds partial records at 1 MiB and transactions at 4,096 distinct keys.
+  Poll every 10–60,000 ms. Listeners run serially and apply backpressure.
+  A listener error stops delivery and rejects `done`. Call `close()` as often
+  as needed and await `done` outside the callback to finish shutdown.
+- This is best-effort cache invalidation. Log buffering, large backlogs,
+  rotation, unobserved rewrites with identical tails and disabled logging
+  can delay or hide changes. A visible commit does not guarantee a disk
+  flush. Reconcile periodically for correctness. Encrypted journals and
+  in-memory game changes are outside the journal reader's scope.
+
+## Optional StarLoader activity
+
+The separate [server mod](https://github.com/blackcancer/StarMade-DB/tree/v2.3.0/mod)
+provides aggregated activity before a database commit may be visible.
+Start the reader after the first snapshot exists.
+
+```js
+import { watchServerSignals } from 'starmade-db';
+
+const signals = await watchServerSignals('/srv/StarMade', event => {
+    if (event.type === 'activity') console.log(event.counts);
+    else console.warn('Reset activity baseline', event.reason);
+});
+process.once('SIGINT', () => signals.close());
+await signals.done;
+```
+
+Each nonzero counter delta is a decimal string. The possible fields are
+`playerSector`, `entityFaction`, `fleetCache`, `sectorUnload` and `worldSave`.
+The SDK polls every 100 ms. It reports source failures once and resets
+its baseline on recovery, epoch change or counter decrease. An unchanged
+file can mean an idle or stopped server. These hints carry no row IDs and
+a later listener can still cancel a proposed change. Use `watchChanges`
+for persisted row keys. Never infer a commit from a save or a mod signal.

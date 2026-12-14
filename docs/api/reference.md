@@ -21711,6 +21711,119 @@ Nonempty column tuple for a reusable named projection.
 export type Projection<T extends TableName> = readonly [TableColumn<T>, ...TableColumn<T>[]];
 ```
 
+## src/sdk/Changes.ts
+
+### ChangeOptions
+
+Local, trusted HSQLDB world with text logging enabled.
+
+[Source](../../src/sdk/Changes.ts#L12)
+
+```typescript
+export interface ChangeOptions {
+```
+
+### ChangeOptions.starmadeDir
+
+Root containing server-database.
+
+[Source](../../src/sdk/Changes.ts#L14)
+
+```typescript
+starmadeDir:string;
+```
+
+### ChangeOptions.worldName
+
+Single directory name.
+
+[Source](../../src/sdk/Changes.ts#L16)
+
+```typescript
+worldName:string;
+```
+
+### ChangeOptions.tables
+
+Nonempty selection of SDK tables.
+
+[Source](../../src/sdk/Changes.ts#L18)
+
+```typescript
+tables:readonly TableName[];
+```
+
+### ChangeOptions.intervalMs
+
+Idle polling interval in milliseconds, default 250.
+
+[Source](../../src/sdk/Changes.ts#L20)
+
+```typescript
+intervalMs?:number;
+```
+
+### ChangeSubscription
+
+Lifecycle of a single serial subscription.
+
+[Source](../../src/sdk/Changes.ts#L24)
+
+```typescript
+export interface ChangeSubscription {
+```
+
+### ChangeSubscription.close
+
+Stop scheduling callbacks. Safe to call inside a callback or more than once.
+
+[Source](../../src/sdk/Changes.ts#L26)
+
+```typescript
+close():void;
+```
+
+### ChangeSubscription.done
+
+Resolves after shutdown and rejects if a listener fails.
+
+[Source](../../src/sdk/Changes.ts#L28)
+
+```typescript
+readonly done:Promise<void>;
+```
+
+### watchChanges
+
+Subscribe at the current journal end. Await callbacks serially and report gaps before resuming.
+
+[Source](../../src/sdk/Changes.ts#L93)
+
+```typescript
+export async function watchChanges({starmadeDir,worldName,tables,intervalMs=250}:ChangeOptions,
+    listener:(batch:ChangeBatch)=>void|Promise<void>):Promise<ChangeSubscription>
+```
+
+### ServerSignal
+
+Unconfirmed StarLoader activity, independent of persisted database changes.
+
+[Source](../../src/sdk/Changes.ts#L113)
+
+```typescript
+export type ServerSignal =
+```
+
+### watchServerSignals
+
+Subscribe to the optional local mod. Establish a baseline before reporting counter deltas.
+
+[Source](../../src/sdk/Changes.ts#L129)
+
+```typescript
+export async function watchServerSignals(starmadeDir:string,listener:(event:ServerSignal)=>void|Promise<void>):Promise<ChangeSubscription>
+```
+
 ## src/sdk/Diagnostics.ts
 
 ### SDKDecodeDiagnostic
@@ -22385,6 +22498,88 @@ Compile one expression with a shared budget, reserving room for LIMIT.
 
 ```typescript
 export function compileFilter<T extends TableName>(table: T, filter: Filter<T>, params: unknown[], budget: number): string
+```
+
+## src/sdk/Journal.ts
+
+### RowChange
+
+Net effect on one numeric primary key within a committed transaction.
+
+[Source](../../src/sdk/Journal.ts#L5)
+
+```typescript
+export interface RowChange {
+```
+
+### RowChange.table
+
+Selected SDK table.
+
+[Source](../../src/sdk/Journal.ts#L7)
+
+```typescript
+table: TableName;
+```
+
+### RowChange.type
+
+Delete followed by insert on the same key is an update.
+
+[Source](../../src/sdk/Journal.ts#L9)
+
+```typescript
+type: 'insert' | 'update' | 'delete';
+```
+
+### RowChange.key
+
+Decimal components preserve signed BIGINT values.
+
+[Source](../../src/sdk/Journal.ts#L11)
+
+```typescript
+key: Readonly<Record<string,string>>;
+```
+
+### ChangeBatch
+
+A confirmed transaction or an instruction to refresh all subscribed tables.
+
+[Source](../../src/sdk/Journal.ts#L15)
+
+```typescript
+export type ChangeBatch =
+```
+
+### Journal
+
+Collect HSQLDB's serialized commit records. Discard incomplete transactions on session switches.
+
+[Source](../../src/sdk/Journal.ts#L61)
+
+```typescript
+export class Journal {
+```
+
+### Journal.constructor
+
+Start at a known boundary or discard the first incomplete transaction.
+
+[Source](../../src/sdk/Journal.ts#L73)
+
+```typescript
+constructor(private readonly tables:readonly TableName[],script:string,uncertain:boolean)
+```
+
+### Journal.feed
+
+Consume complete lines only, keeping at most one MiB of incomplete text.
+
+[Source](../../src/sdk/Journal.ts#L79)
+
+```typescript
+feed(chunk:string)
 ```
 
 ## src/sdk/Offline.ts
