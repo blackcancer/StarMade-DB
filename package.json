@@ -1,6 +1,6 @@
 {
   "name": "starmade-db",
-  "version": "2.5.0",
+  "version": "2.5.2",
   "description": "Unified module for interacting with StarMade's HSQLDB database via JDBC - Modular Architecture",
   "type": "module",
   "main": "dist/core/index.js",
@@ -92,7 +92,7 @@
   "author": "InitSysRev",
   "license": "MIT",
   "engines": {
-    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+    "node": "^24.15.0"
   },
   "dependencies": {
     "nodejs-jdbc": "^0.1.5",
@@ -103,7 +103,7 @@
     "@types/chai": "^5.2.2",
     "@types/chai-as-promised": "^8.0.1",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^20.19.9",
+    "@types/node": "^24.19.5",
     "@types/sinon": "^17.0.4",
     "c8": "^11.0.0",
     "chai": "^5.2.0",

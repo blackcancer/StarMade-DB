@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['22.22.2', '24']
+        node: ['24.15.0', '24']
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: blackcancer/StarMade-Decoder
-          ref: 514ad5aa4b1cb19d3547f3a004d8c9342d537c0d # v2.5.1
+          ref: b1b85001f7cbb02aee7adac0d523cbe1e2363bae # v2.5.2
           path: StarMade-Decoder
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -49,7 +49,7 @@ jobs:
           printf '05d9db29e690dc84d4d359690a55eddd7cbbcc245334bccc9cc0d380e969f837  %s\n' "$driver" | sha256sum --check
           printf 'HSQLDB_JAR=%s\n' "$driver" >> "$GITHUB_ENV"
           printf 'LD_LIBRARY_PATH=%s/lib/server:%s/lib\n' "$JAVA_HOME" "$JAVA_HOME" >> "$GITHUB_ENV"
-      - name: Build Decoder 2.5.1
+      - name: Build Decoder 2.5.2
         working-directory: StarMade-Decoder
         run: |
           npm ci --no-audit

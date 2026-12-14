@@ -3,7 +3,7 @@
   "description": "Optional server-side activity counters, live state and event history for StarMade-DB",
   "author": "InitSysRev",
   "version": "0.4.0",
-  "starmade_version": "0.304.7",
+  "starmade_version": "0.305.11",
   "starloader_version": "1.0",
   "client_mod": false,
   "server_mod": true,

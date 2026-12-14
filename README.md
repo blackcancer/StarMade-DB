@@ -4,16 +4,17 @@ TypeScript / ESM library for reading and managing StarMade’s HSQLDB data throu
 
 Version 2.3.0 adds [external commit notifications](docs/SDK.md#observing-external-commits) and optional [live monitoring](docs/SDK.md#live-state-and-server-events). See the [companion setup](mod/README.md).
 
-## StarMade-DB 2.5.0
+The current checkout targets [StarMade 0.305.11](docs/QUALITY.md#starmade-030511). Rebuild [Signals](mod/README.md) for this game build.
 
-Signals 0.4.0 adds [player carriers and jump range](docs/SDK.md#player-carriers-and-jump-range) to the same private feed as [per-ship Jam and Cloak monitoring](docs/SDK.md#ship-jamming-and-cloaking). The SDK includes Decoder 2.5.1, projected fleet reads, resumable
+## StarMade-DB 2.5.2
+
+Signals 0.4.0 adds [player carriers and jump range](docs/SDK.md#player-carriers-and-jump-range) to the same private feed as [per-ship Jam and Cloak monitoring](docs/SDK.md#ship-jamming-and-cloaking). The SDK includes Decoder 2.5.2, projected fleet reads, resumable
 exports, geometry revisions and atomic binary edits.
 
-**Upgrade to Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ before installing.** Node 24 is
-recommended. Rebuild the native bridge when changing Node versions.
+**Use Node.js 24.15.0 or later on the 24.x line.** Rebuild the native bridge when changing Node versions.
 
 ```sh
-npm install https://github.com/blackcancer/StarMade-DB/releases/download/v2.5.0/starmade-db-2.5.0.tgz
+npm install starmade-db
 ```
 
 The GitHub release archive bundles Decoder
@@ -44,11 +45,11 @@ to avoid starting the native bridge.
 
 ## Requirements and installation
 
-- Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+. The repository selects Node 24 with `.nvmrc`.
+- Node.js 24.x starting at 24.15.0. The repository selects Node 24 with `.nvmrc`.
 - Java with a matching JDK when the native `java` dependency must be compiled. Set `JAVA_HOME` to that JDK; a JRE alone does not provide JNI headers.
 - A C/C++ compiler and Python for native dependency compilation.
 - StarMade’s `hsqldb.jar`, matching the database version.
-- For source builds only, the sibling `../StarMade-Decoder` checkout at tag `v2.5.1`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
+- For source builds only, the sibling `../StarMade-Decoder` checkout at tag `v2.5.2`, installed and built before installing StarMade-DB. The package uses a local `file:` dependency.
 
 For a source build, switch to Node 24 with `nvm use` if you use nvm.
 Reinstall dependencies after changing Node versions to rebuild the native Java bridge.

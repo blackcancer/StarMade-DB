@@ -1,6 +1,9 @@
 # StarMade DB Signals
 
-Optional dedicated-server StarLoader companion for StarMade 0.304.7 and StarLoader 1.0.
+Optional dedicated-server StarLoader companion for StarMade 0.305.11 (build `20261012_094029`) and StarLoader 1.0.
+Rebuild Signals 0.4.0 from this checkout when upgrading from 0.304.7.
+The mod version and version 1 snapshot contract are unchanged.
+See the [dedicated server checks](../docs/QUALITY.md#starmade-030511).
 The SDK's [journal observer](../docs/SDK.md#observing-external-commits) works independently.
 
 ## Dedicated server requirement

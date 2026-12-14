@@ -13,6 +13,39 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
+## StarMade 0.305.11
+
+On December 14, 2026 the dedicated build `20261012_094029` ran twice
+under Java 21 on a private, loopback-only copy of a 0.304.7 world.
+Signals 0.4.0 loaded through StarLoader 1.0. Each run loaded a sector,
+forced a save, closed HSQLDB cleanly and published the stopped state.
+The SDK validated a 32-row snapshot from each session. These checks used
+no connected players. The earlier multiplayer trials below remain specific
+to their original builds.
+
+The HSQLDB 2.3.4 driver was identical. All 16 table definitions matched
+before and after the upgrade. The SDK read counts for every table and
+checked 153 columns against the tracked contract. The two captures also
+returned 24 key rows and 127 index rows each.
+Decoder read 442 world documents byte-for-byte after factory registration
+and parsed six SMD3 regions. The catalog retained all three entries.
+These samples do not establish multiplayer catalog label synchronization.
+
+Run `bash mod/verify.sh /path/to/StarMade /path/to/test-deps` against the
+target build after compiling the SDK. The mocked player and event harness
+covered all 484 executable lines and 250 branches across four classes.
+The public feed contract, dedicated-only guard and factory callback
+signatures required no changes. The manifest now targets 0.305.11.
+
+The 2.5.2 source build pins StarMade-Decoder 2.5.2 (`b1b8500`).
+The offline consumer checks verify the shipyard default, retired block
+lookup API and the pinned Decoder revision in both deployment layouts.
+
+The SDK passed 4,590 tests with 65,659 lines and 12,357 branches covered
+across 97 files on Node 24.24.0. All 5,748 declarations passed the JSDoc
+check, including private declarations. The database driver came from the
+verified game installation. No game files are required in Git.
+
 ## Player carrier verification (2026-12-14, 2.5.0)
 
 The isolated Signals 0.4.0 harness uses StarMade 0.304.7 classes and mocked

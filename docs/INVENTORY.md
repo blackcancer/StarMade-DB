@@ -39,7 +39,7 @@ adopted four more options and closed B08 and B12 without runtime changes.
 | H02, H06–H07 | Opt-in module flags, bulk permits and a probe schedule for callers that maintain successful-use timestamps. |
 | I04, I07, I11 | Count reuse, bounded totals, structural review and measurement provenance. |
 | I12 | Access strategies for validated projections. Leave deployment indexes to the operator. |
-| J11–J13 | Decoder 2.5.0 grouped catalogue edits, ordered file workers and single-revision blueprint previews. |
+| J11–J13 | Decoder 2.5.2 grouped catalogue edits, ordered file workers and single-revision blueprint previews. |
 | K04–K05 | Allowlisted diagnostic output and comparison of configured and JVM-loaded driver artifacts on a disposable database. |
 
 ## A. Fidelity and isolation

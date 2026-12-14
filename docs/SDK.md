@@ -1,6 +1,6 @@
 # Developing with the SDK
 
-Use Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+. Reinstall native dependencies after changing Node versions.
+Use Node.js 24.x starting at 24.15.0. Reinstall native dependencies after changing Node versions.
 
 Check your installation first, then open a world with `withDatabase()`. The
 connection is read-only by default and closes when the callback completes,
@@ -58,7 +58,7 @@ format, and version when available.
 
 ## Commands and SDK reads
 
-The following commands target 2.5.0 with Decoder 2.5.1.
+The following commands target 2.5.2 with Decoder 2.5.2.
 Run `node scripts/starmade-db.mjs` after building, or use the installed
 executable from that build. Use a copy of a closed world.
 
@@ -263,7 +263,7 @@ connection. Choose a mode according to the data you need.
 | `geometry` | Region path, blueprint folder or archive. Supply a stable scope and optionally a previous revision and receiver ID for deltas. |
 | `smd3-slot` | Stable `{ size, readAt }` adapter and slot number. Reads only the slot table and the selected record. An empty slot returns `value: null`. |
 
-With Decoder 2.5.1, use `inspectEntityResource({kind:'geometry', source, scope})`
+With Decoder 2.5.2, use `inspectEntityResource({kind:'geometry', source, scope})`
 to obtain a full revision in `value` and the transfer decision in `update`.
 Supply the previous value as `previous` and the receiving revision token as
 `receiverId`. Change the scope when changing source or interpretation options.
@@ -777,7 +777,7 @@ separate from native timeout cancellation.
 
 ## Projected relations and exact totals
 
-These additions target 2.2.0 with Decoder 2.5.0. Use a
+These examples use Decoder 2.5.2. Use a
 disposable world to try them. Call `world.seedDiagnostics()` once on a
 new world instead of `seedFleet()` to include malformed cells, a large
 credit balance and composite visibility keys.
@@ -1398,11 +1398,12 @@ Two players can have the same personal refinery inventory index. The
 holder runtime ID differs from a persistent player database ID. A personal
 refinery can run before the player's spawn callback. These events cannot
 establish resource consumption, subsequent transfer or persistence. This option uses the two-method factory
-listener contract in 0.304.7. Recheck that interface on game upgrades.
+listener contract verified with the 0.304.7 and 0.305.11 game libraries.
+Recheck that interface on game upgrades.
 
 ### Player carriers and jump range
 
-StarMade-DB 2.5.0 and Signals 0.4.0 add a private observation to the existing
+StarMade-DB 2.5.2 and Signals 0.4.0 expose a private observation to the existing
 version 1 player row. Enable live collection on the dedicated server.
 Use the player database ID as a string and verify the world and account
 before making any route available to that player.

@@ -7,7 +7,7 @@ StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan insp
 For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
 to avoid starting the native bridge.
 
-The 2.5.0 SDK exports [PlayerCarrier](SDK.md#player-carriers-and-jump-range).
+The SDK exports [PlayerCarrier](SDK.md#player-carriers-and-jump-range).
 Player rows in both live readers expose `carrier?: PlayerCarrier | null`.
 
 ## Change subscriptions
@@ -37,7 +37,7 @@ fleet relation budgets, route adjacency, name collisions, effects and exact
 totals. The [transaction guide](SDK.md#atomic-inserts-and-maintenance)
 covers native inserts, guarded fleet changes and visibility cleanup.
 See [bounded output](SDK.md#inspection-and-bounded-output) for Decoder
-2.5.0 inspection, validation and CLI field selection.
+2.5.2 inspection, validation and CLI field selection.
 
 JDBC SMR1 blocks stop between rows once the encoded frame reaches 1 MiB.
 A single row may cross this target. The frame, including its header and
@@ -65,7 +65,7 @@ delays the next row. See the [sink measurements](PERFORMANCE.md#export-sink-timi
 Follow [installation requirements](../README.md#requirements-and-installation). Set
 `JAVA_HOME` to a JDK when compiling the native bridge and `HSQLDB_JAR` to the game driver,
 for example `/srv/StarMade/lib/hsqldb.jar`. This checkout also requires its sibling
-`StarMade-Decoder` project at `v2.5.1`, installed and built. Use an isolated
+`StarMade-Decoder` project at `v2.5.2`, installed and built. Use an isolated
 database copy for development and tests.
 
 ## Reference and exports
@@ -80,7 +80,7 @@ Import runtime classes from `starmade-db`. Supported subpaths are `starmade-db/c
 
 The SDK can read binary cells with structured diagnostics, apply edits against
 an observed revision, and inspect an entity alongside a caller-selected
-resource using StarMade-Decoder 2.5.1. See the [SDK guide](SDK.md).
+resource using StarMade-Decoder 2.5.2. See the [SDK guide](SDK.md).
 
 ### Diagnostics without importing the bridge
 
@@ -319,12 +319,12 @@ JVM startup and enforces a 16 MiB per-frame limit.
 
 ## Reviewing compatibility against v2.1.0
 
-Version 2.2.0 supports Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+.
-Upgrade Node 20 applications before upgrading the SDK. Reinstall dependencies
+Version 2.5.2 requires Node.js 24.x starting at 24.15.0.
+Upgrade Node 20 and 22 applications before upgrading the SDK. Reinstall dependencies
 with the selected runtime in each deployment layout. Do not copy native
 modules built for a different Node ABI.
 
-StarMade-DB 2.2.0 bundles Decoder 2.5.0 and Java bridge 0.18.0.
+StarMade-DB 2.5.2 bundles Decoder 2.5.2 and Java bridge 0.18.0.
 Rebuild native dependencies for the target Node ABI. Source builds require
 the matching sibling Decoder checkout. Use a disposable snapshot for
 migration tests. The new worker, startup probe, pool presets and grouped

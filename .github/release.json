@@ -1,6 +1,6 @@
 {
-  "version": "2.5.0",
-  "decoder": "2.5.1",
-  "sha256": "d9a8eed90d1590811b2a62a7a7e8e04b30a3343008497b204514a3d7a4f4556c",
+  "version": "2.5.2",
+  "decoder": "2.5.2",
+  "sha256": "0ce839ecee26889071029a92749c7daa23a2037f6c4cd54943e228bc78a1d39d",
   "pathsSha256": "4f41ce0e61d5791ceb0a6a79ca3dd57fa009dddfda693c7cca62b7e461a8414e"
 }

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.2] – 2026-12-14
+
+### Changed
+
+- Align StarMade-DB with Decoder 2.5.2 for StarMade 0.305.11, including the two new shipyard settings and optional legacy block lookup.
+- Require Node.js 24.x starting at 24.15.0 for the SDK, native bridge builds and automation.
+
+- Target StarMade 0.305.11 in the Signals manifest and verify the existing live and JDBC contracts across a dedicated server restart.
+
 ## [2.5.0] – 2026-12-14
 
 ### Added
