@@ -190,8 +190,10 @@ class Writer {
         await appendFile(log,'COMMIT\n'+row+'/*C9*/COMMIT\nDELETE FROM ENTITIES WHERE UID=4\nCOMMIT\n'+
             'INSERT INTO ENTITIES VALUES(0,0,NULL)\nCOMMIT\nUPDATE ENTITIES SET X=12\nCOMMIT\n');
         for(let i=0;i<5;i++)assert.equal((await next() as any).reason,'unsupported');
-        await writeFile(join(root,'.script'),'');
-        assert.equal((await next()).type,'resync');
+        // Publish one checkpoint generation so polling cannot observe intermediate metadata.
+        await writeFile(join(root,'.script.new'),'');
+        await rename(join(root,'.script.new'),join(root,'.script'));
+        assert.deepEqual(await next(),{type:'resync',reason:'reconnected',tables:options().tables});
         await appendFile(log,transaction);
         assert.equal((await next() as any).reason,'unsupported');
     });
