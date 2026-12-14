@@ -73,6 +73,22 @@ archive. Restart on the same temporary world and load the sector again.
 Compare persistent keys for any retained structures. Generated objects
 and event totals depend on the world. Stop the test server after the check.
 
+## Player carriers in 0.4.0
+
+With `-Dstarmadedb.live=true`, the server tick samples each player in the
+existing private world snapshot. It follows the controlled structure or the
+character’s active gravity source through executed rails and legacy docks.
+Unloaded parts, cycles, sector mismatches, incomplete links and non-ship
+roots yield a null carrier. Proximity alone never confirms boarding.
+
+Reactor ships report `JumpAddOn.getDistance()`. Legacy ships report the
+base distance only with a drive collection and zero otherwise. A failed
+equipment read leaves the ship ID intact and sets the distance to null.
+This is nominal range, independent of jump readiness. See the
+[SDK contract](../docs/SDK.md#player-carriers-and-jump-range). Keep the
+feed outside public directories. Upgrade relays and readers before removing
+any separate carrier collector at a coordinated server maintenance window.
+
 ## Detailed monitoring in 0.3.0
 
 Live mode includes [ship jamming and cloaking](../docs/SDK.md#ship-jamming-and-cloaking)

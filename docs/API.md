@@ -7,6 +7,9 @@ StarMade-DB 2.2.0 includes [compact fleet rosters, sphere searches and plan insp
 For document tools, [import starmade-db/offline](SDK.md#offline-documents-without-jdbc)
 to avoid starting the native bridge.
 
+The 2.5.0 SDK exports [PlayerCarrier](SDK.md#player-carriers-and-jump-range).
+Player rows in both live readers expose `carrier?: PlayerCarrier | null`.
+
 ## Change subscriptions
 
 Use [watchChanges](SDK.md#observing-external-commits) for committed database keys and [watchServerSignals](SDK.md#optional-starloader-activity) for aggregated server activity. Both return a handle with `close()` and `done`.

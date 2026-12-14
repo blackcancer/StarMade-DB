@@ -58,7 +58,7 @@ format, and version when available.
 
 ## Commands and SDK reads
 
-The following commands target 2.4.0 with Decoder 2.5.1.
+The following commands target 2.5.0 with Decoder 2.5.1.
 Run `node scripts/starmade-db.mjs` after building, or use the installed
 executable from that build. Use a copy of a closed world.
 
@@ -1400,6 +1400,48 @@ refinery can run before the player's spawn callback. These events cannot
 establish resource consumption, subsequent transfer or persistence. This option uses the two-method factory
 listener contract in 0.304.7. Recheck that interface on game upgrades.
 
+### Player carriers and jump range
+
+StarMade-DB 2.5.0 and Signals 0.4.0 add a private observation to the existing
+version 1 player row. Enable live collection on the dedicated server.
+Use the player database ID as a string and verify the world and account
+before making any route available to that player.
+
+```ts
+import { readLiveWorld, type PlayerCarrier } from 'starmade-db';
+
+async function transport(starmadeDir: string, worldName: string, playerId: string) {
+    const frame = await readLiveWorld({
+        starmadeDir, worldName, kinds: ['player'], ids: [playerId], staleMs: 5000
+    });
+    const row = frame.rows[0];
+    if (row?.kind !== 'player') return;
+    const carrier: PlayerCarrier | null | undefined = row.carrier;
+    return { at: frame.at, carrier };
+}
+```
+
+| Player field | Interpretation |
+| --- | --- |
+| Missing `carrier` | Older feed or projection without this field |
+| `carrier: null` | No confirmed ship, including free flight or a transfer |
+| `carrier: {id: "42", sectors: null}` | Root ship confirmed, range unknown |
+| `carrier: {id: "42", sectors: 0}` | Known zero range |
+| `carrier: {id: "42", sectors: 27}` | Nominal range of 27 sectors |
+
+The root ID is a nonnegative decimal Java long. Keep it as a string.
+Range is a nonnegative Java int. Check charge, cooldown and restrictions
+separately before assuming the ship can jump. Validate the root against
+the same world and apply access and visibility rules before disclosing it.
+
+Use `watchLiveWorld` for player updates, including carrier and range changes.
+Clear cached data on a null or missing field, leave, gap, read error or expiry.
+Replace the full view on a recovery snapshot. The SDK defaults to 15 seconds.
+For route planning set `staleMs: 5000` and expire cached entries from `at`
+even if no new events arrive. Keep both the file and any relay private.
+Preserve the original timestamp, world and nulls when projecting player rows.
+No additional companion, file or event subscription is required.
+
 ### Ship jamming and cloaking
 
 Companion 0.3.0 adds `status.stealth` to sampled ships when
@@ -1486,7 +1528,7 @@ on resync even if a callback never arrived.
 | Domain | Sample or signal | Database tables | Limits and consumer action |
 | --- | --- | --- | --- |
 | Structures | Entity type, UID, runtime ID, sector, local position, faction, docked flag, block count, overheating, optional HP and max HP, ship Jam and Cloak | `ENTITIES` | DynMap should reread dimensions and docking parent. Enable edits for block indices and logic connections. |
-| Players | Sector, faction, health, credits, kills, deaths, ping, access flags, faction rank and lifecycle | `PLAYERS` | Admin should resolve names privately and refresh account data separately. |
+| Players | Sector, faction, health, credits, kills, deaths, ping, access flags, faction rank, root carrier, nominal jump range and lifecycle | `PLAYERS` | Admin should resolve names privately and refresh account data separately. |
 | Territory | Loaded sectors, active state, protection, system claims, planet generation | `SECTORS`, `SYSTEMS` | Reread system ownership and resources. No full terrain stream. |
 | Fleets | Cached fleet members in order, current command and target, attacks | `FLEETS`, `FLEET_MEMBERS` | Refresh route details and unloaded members. Orders can change twice between samples. |
 | Economy | Buy and sell observations, total and delivery cost | `TRADE_NODES`, `TRADE_HISTORY` | Refresh price lists and trade history before accounting. |

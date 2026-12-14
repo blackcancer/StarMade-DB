@@ -183,7 +183,7 @@ await watchServerSignals('.', event => {
 // @ts-expect-error Unsupported database table.
 await watchChanges({starmadeDir: '.', worldName: 'world0', tables: ['UNKNOWN']}, () => {});
 
-import { readLiveWorld, watchLiveWorld, watchServerEvents, type ShipStealthStatus, type ActivityCursor } from '../../src/core/index.js';
+import { readLiveWorld, watchLiveWorld, watchServerEvents, type PlayerCarrier, type ShipStealthStatus, type ActivityCursor } from '../../src/core/index.js';
 const liveOptions = {starmadeDir: '.', worldName: 'world0'};
 for (const row of (await readLiveWorld(liveOptions)).rows) {
     if (row.kind === 'entity' && row.status.stealth) {
@@ -195,6 +195,13 @@ for (const row of (await readLiveWorld(liveOptions)).rows) {
     }
     if (row.kind === 'player') {
         row.credits.toUpperCase();
+        const carrier: PlayerCarrier | null | undefined = row.carrier;
+        if (carrier) {
+            carrier.id.toUpperCase();
+            carrier.sectors?.toFixed();
+            // @ts-expect-error Equipment may be unavailable even with a known ship.
+            const distance: number = carrier.sectors;
+        }
         // @ts-expect-error Player rows have no fleet order.
         row.command;
     }

@@ -36,6 +36,34 @@ describe('StarLoader world tracking',function(){
         await sub?.done;
         await rm(root,{recursive:true,force:true});
     });
+    it('tracks carrier changes, exit, unavailable range, gaps and recovery across companion versions',async()=>{
+        const player=(carrier:unknown)=>({...rows[2],carrier});
+        const pilot={id:entity.id,sectors:27};
+        for(const invalid of [false,{}, {...pilot,id:3},{...pilot,id:'-1'},{...pilot,id:'01'},
+            {...pilot,id:'9223372036854775808'},...[-1,0.5,'0',2147483648,undefined].map(sectors=>({...pilot,sectors}))]){
+            await put(frame(1,[player(invalid)]));
+            await assert.rejects(readLiveWorld(options()),/Invalid/);
+        }
+        await put(frame(1,[rows[2]]));
+        sub=await watchLiveWorld(options(),e=>{events.push(e);});
+        assert.equal((await event()).type,'snapshot');
+        let seq=1,before=rows[2];
+        for(const carrier of [pilot,{id:'0',sectors:0},{id:'0',sectors:null},null]){
+            const after=player(carrier);
+            await put(frame(++seq,[after]));
+            assert.deepEqual((await event() as any).changes,[{type:'update',before,after}]);
+            before=after;
+        }
+        await put(frame(++seq,[player({id:'3'})]));
+        assert.equal((await event()).type,'gap');
+        await put(frame(++seq,[player(pilot)]));
+        const recovered=await event();
+        assert.equal(recovered.type,'snapshot');
+        assert.deepEqual(recovered.rows,[player(pilot)]);
+        const row=recovered.rows[0];
+        assert.equal(row.kind,'player');
+        assert.equal(row.carrier?.sectors,27);
+    });
     it('tracks independent ship effects without a fleet and rejects malformed telemetry',async()=>{
         const active={jam:true,cloak:false,remainingMs:1000,inherited:true,sourceEntityId:'9007199254740994'};
         const ship=(stealth:unknown)=>({...entity,status:{...entity.status,stealth}});

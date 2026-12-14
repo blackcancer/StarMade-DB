@@ -1,5 +1,9 @@
 package net.initsysrev.db;
 
+import org.schema.game.common.controller.Ship;
+import org.schema.game.common.controller.SegmentController;
+import org.schema.game.common.controller.elements.jumpdrive.JumpDriveElementManager;
+import org.schema.game.common.data.player.PlayerState;
 import api.listener.Listener;
 import api.listener.events.Event;
 import api.listener.events.controller.fleet.FleetCacheEvent;
@@ -337,6 +341,64 @@ public final class Signals extends StarMod {
         });
     }
 
+    /** Resolve a pilot or passenger on the tick. Never retain a previous ship across transfers. */
+    static Map<String,Object> carrier(PlayerState player) {
+        try {
+            int sector=player.getCurrentSectorId();
+            if (sector<0) return null;
+            var controlled=player.getFirstControlledTransformableWOExc();
+            SegmentController part;
+            if (controlled instanceof SegmentController) part=(SegmentController)controlled;
+            else {
+                var character=player.getAssingedPlayerCharacter();
+                if (character==null) return null;
+                var gravity=character.getGravity();
+                if (!gravity.isGravityOn() || !(gravity.source instanceof SegmentController)) return null;
+                part=(SegmentController)gravity.source;
+            }
+            // getRoot() recursively skips intermediate structures. Check each link by identity.
+            var seen=Collections.newSetFromMap(new IdentityHashMap<SegmentController,Boolean>());
+            while (part!=null && seen.add(part) && part.isFullyLoaded() && part.getSectorId()==sector) {
+                var rails=part.railController;
+                if (rails.previous!=null) {
+                    if (!rails.isDockedAndExecuted()) return null;
+                    part=rails.previous.rail.getSegmentController();
+                    continue;
+                }
+                var docking=part.getDockingController();
+                if (docking.isDocked()) {
+                    part=docking.getDockedOn().to.getSegment().getSegmentController();
+                    continue;
+                }
+                if (!(part instanceof Ship)) return null;
+                long id=part.getDbId();
+                if (id<0) return null;
+                var result=new HashMap<String,Object>();
+                result.put("id",Long.toString(id));
+                result.put("sectors",jumpRange((Ship)part));
+                return result;
+            }
+        } catch (RuntimeException transition) {
+            // A disappearing control or docking link invalidates only this observation.
+        }
+        return null;
+    }
+
+    /** Read nominal distance independently of readiness and preserve the ID on equipment failure. */
+    private static Integer jumpRange(Ship ship) {
+        try {
+            var manager=ship.getManagerContainer();
+            if (ship.isUsingPowerReactors()) {
+                int sectors=manager.getJumpAddOn().getDistance();
+                return sectors<0 ? null : sectors;
+            }
+            return manager.getJumpDrive().getCollectionManagers().isEmpty()
+                ? 0 : JumpDriveElementManager.BASE_DISTANCE_SECTORS;
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
     /** Schedule opt-in collection on StarLoader's server tick, never on a background thread. */
     @Override public void onServerCreated(ServerInitializeEvent event) {
         if (writer==null || !dedicated() || !Boolean.getBoolean("starmadedb.live") || sampler != null) return;
@@ -430,6 +492,7 @@ public final class Signals extends StarMod {
                             "sector",List.of(p.x,p.y,p.z),"faction",player.getFactionId(),
                             "health",player.getHealth(),"credits",Long.toString(player.getCredits()),
                             "kills",player.getKills(),"deaths",player.getDeaths(),"ping",player.getPing()));
+                        row.put("carrier",carrier(player));
                         row.put("access",Map.of("rank",player.getFactionRights(),"permissions",Long.toString(player.getFactionPermission()),
                             "admin",player.isAdmin(),"creative",player.isCreativeModeEnabled(),"godMode",player.isGodMode()));
                         if (inventories) {

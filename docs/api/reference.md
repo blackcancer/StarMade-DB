@@ -22674,11 +22674,42 @@ Decimal database ID of the resolved source, or null when unavailable.
 readonly sourceEntityId:string|null;
 ```
 
+### PlayerCarrier
+
+Private observation of a player's root ship at the frame timestamp.
+Older companions omit carrier. Null means no ship could be confirmed.
+
+[Source](../../src/sdk/LiveWorld.ts#L29)
+
+```typescript
+export interface PlayerCarrier {
+```
+
+### PlayerCarrier.id
+
+Nonnegative ship database ID in the current world, without precision loss.
+
+[Source](../../src/sdk/LiveWorld.ts#L31)
+
+```typescript
+readonly id:string;
+```
+
+### PlayerCarrier.sectors
+
+Nominal jump distance in sectors. Null means unknown. Zero is a measured value.
+
+[Source](../../src/sdk/LiveWorld.ts#L33)
+
+```typescript
+readonly sectors:number|null;
+```
+
 ### LiveRow
 
 State visible to the server at a sampling tick.
 
-[Source](../../src/sdk/LiveWorld.ts#L32)
+[Source](../../src/sdk/LiveWorld.ts#L43)
 
 ```typescript
 export type LiveRow = Identity & (
@@ -22688,7 +22719,7 @@ export type LiveRow = Identity & (
 
 A server lifetime and the corresponding monotonic sample number.
 
-[Source](../../src/sdk/LiveWorld.ts#L42)
+[Source](../../src/sdk/LiveWorld.ts#L53)
 
 ```typescript
 export interface LiveRevision {
@@ -22698,7 +22729,7 @@ export interface LiveRevision {
 
 World directory name reported by StarMade.
 
-[Source](../../src/sdk/LiveWorld.ts#L44)
+[Source](../../src/sdk/LiveWorld.ts#L55)
 
 ```typescript
 world:string;
@@ -22708,7 +22739,7 @@ world:string;
 
 Random identifier generated for this tracking session.
 
-[Source](../../src/sdk/LiveWorld.ts#L46)
+[Source](../../src/sdk/LiveWorld.ts#L57)
 
 ```typescript
 epoch:string;
@@ -22718,7 +22749,7 @@ epoch:string;
 
 Sample number within the epoch.
 
-[Source](../../src/sdk/LiveWorld.ts#L48)
+[Source](../../src/sdk/LiveWorld.ts#L59)
 
 ```typescript
 seq:number;
@@ -22728,7 +22759,7 @@ seq:number;
 
 Server sample time in Unix milliseconds.
 
-[Source](../../src/sdk/LiveWorld.ts#L50)
+[Source](../../src/sdk/LiveWorld.ts#L61)
 
 ```typescript
 at:number;
@@ -22738,7 +22769,7 @@ at:number;
 
 Full authoritative replacement of the currently tracked subset.
 
-[Source](../../src/sdk/LiveWorld.ts#L54)
+[Source](../../src/sdk/LiveWorld.ts#L65)
 
 ```typescript
 export interface LiveSnapshot extends LiveRevision {
@@ -22748,7 +22779,7 @@ export interface LiveSnapshot extends LiveRevision {
 
 All matching rows, including unchanged rows.
 
-[Source](../../src/sdk/LiveWorld.ts#L56)
+[Source](../../src/sdk/LiveWorld.ts#L67)
 
 ```typescript
 rows:readonly LiveRow[];
@@ -22758,7 +22789,7 @@ rows:readonly LiveRow[];
 
 Changes to the selected view. A leave can mean unload or loss of filter membership.
 
-[Source](../../src/sdk/LiveWorld.ts#L60)
+[Source](../../src/sdk/LiveWorld.ts#L71)
 
 ```typescript
 export type LiveChange =
@@ -22768,7 +22799,7 @@ export type LiveChange =
 
 Reset the view on snapshot, invalidate it on gap, otherwise apply one delta.
 
-[Source](../../src/sdk/LiveWorld.ts#L66)
+[Source](../../src/sdk/LiveWorld.ts#L77)
 
 ```typescript
 export type LiveEvent =
@@ -22778,7 +22809,7 @@ export type LiveEvent =
 
 Local trusted installation, world guard and optional view filters.
 
-[Source](../../src/sdk/LiveWorld.ts#L72)
+[Source](../../src/sdk/LiveWorld.ts#L83)
 
 ```typescript
 export interface LiveOptions {
@@ -22788,7 +22819,7 @@ export interface LiveOptions {
 
 Installation containing the moddata directory.
 
-[Source](../../src/sdk/LiveWorld.ts#L74)
+[Source](../../src/sdk/LiveWorld.ts#L85)
 
 ```typescript
 starmadeDir:string;
@@ -22798,7 +22829,7 @@ starmadeDir:string;
 
 Refuse data belonging to a different world.
 
-[Source](../../src/sdk/LiveWorld.ts#L76)
+[Source](../../src/sdk/LiveWorld.ts#L87)
 
 ```typescript
 worldName:string;
@@ -22808,7 +22839,7 @@ worldName:string;
 
 Select one or more resource kinds.
 
-[Source](../../src/sdk/LiveWorld.ts#L78)
+[Source](../../src/sdk/LiveWorld.ts#L89)
 
 ```typescript
 kinds?:readonly LiveRow['kind'][];
@@ -22818,7 +22849,7 @@ kinds?:readonly LiveRow['kind'][];
 
 Select exact decimal database keys within those kinds.
 
-[Source](../../src/sdk/LiveWorld.ts#L80)
+[Source](../../src/sdk/LiveWorld.ts#L91)
 
 ```typescript
 ids?:readonly string[];
@@ -22828,7 +22859,7 @@ ids?:readonly string[];
 
 Filter by current sector, faction home or fleet target.
 
-[Source](../../src/sdk/LiveWorld.ts#L82)
+[Source](../../src/sdk/LiveWorld.ts#L93)
 
 ```typescript
 sector?:LiveVector;
@@ -22838,7 +22869,7 @@ sector?:LiveVector;
 
 Polling period from 20 to 5000 ms, default 250 ms.
 
-[Source](../../src/sdk/LiveWorld.ts#L84)
+[Source](../../src/sdk/LiveWorld.ts#L95)
 
 ```typescript
 intervalMs?:number;
@@ -22848,7 +22879,7 @@ intervalMs?:number;
 
 Expire stalled samples after this many milliseconds, default 15000.
 
-[Source](../../src/sdk/LiveWorld.ts#L86)
+[Source](../../src/sdk/LiveWorld.ts#L97)
 
 ```typescript
 staleMs?:number;
@@ -22858,7 +22889,7 @@ staleMs?:number;
 
 Read one complete sample or reject if the companion is missing, stale or incompatible.
 
-[Source](../../src/sdk/LiveWorld.ts#L205)
+[Source](../../src/sdk/LiveWorld.ts#L224)
 
 ```typescript
 export async function readLiveWorld(options:LiveOptions):Promise<LiveSnapshot>
@@ -22868,7 +22899,7 @@ export async function readLiveWorld(options:LiveOptions):Promise<LiveSnapshot>
 
 Start with a snapshot, coalesce outages, and rebase on skipped samples or server restart.
 
-[Source](../../src/sdk/LiveWorld.ts#L224)
+[Source](../../src/sdk/LiveWorld.ts#L243)
 
 ```typescript
 export async function watchLiveWorld(options:LiveOptions,listener:(event:LiveEvent)=>void|Promise<void>):Promise<ChangeSubscription>
@@ -22878,7 +22909,7 @@ export async function watchLiveWorld(options:LiveOptions,listener:(event:LiveEve
 
 One advisory StarLoader callback. Field names are topic-specific and values are strings.
 
-[Source](../../src/sdk/LiveWorld.ts#L248)
+[Source](../../src/sdk/LiveWorld.ts#L267)
 
 ```typescript
 export interface ServerActivity {
@@ -22888,7 +22919,7 @@ export interface ServerActivity {
 
 Consecutive event number in the current epoch.
 
-[Source](../../src/sdk/LiveWorld.ts#L250)
+[Source](../../src/sdk/LiveWorld.ts#L269)
 
 ```typescript
 id:number;
@@ -22898,7 +22929,7 @@ id:number;
 
 Callback time in Unix milliseconds.
 
-[Source](../../src/sdk/LiveWorld.ts#L252)
+[Source](../../src/sdk/LiveWorld.ts#L271)
 
 ```typescript
 at:number;
@@ -22908,7 +22939,7 @@ at:number;
 
 Dotted event name, including future extension topics.
 
-[Source](../../src/sdk/LiveWorld.ts#L254)
+[Source](../../src/sdk/LiveWorld.ts#L273)
 
 ```typescript
 topic:string;
@@ -22918,7 +22949,7 @@ topic:string;
 
 Exact IDs, enum names or other scalar attributes.
 
-[Source](../../src/sdk/LiveWorld.ts#L256)
+[Source](../../src/sdk/LiveWorld.ts#L275)
 
 ```typescript
 fields:Readonly<Record<string,string>>;
@@ -22928,7 +22959,7 @@ fields:Readonly<Record<string,string>>;
 
 Durable consumer checkpoint, independent of the sampling sequence.
 
-[Source](../../src/sdk/LiveWorld.ts#L260)
+[Source](../../src/sdk/LiveWorld.ts#L279)
 
 ```typescript
 export interface ActivityCursor {
@@ -22938,7 +22969,7 @@ export interface ActivityCursor {
 
 Name of the server database.
 
-[Source](../../src/sdk/LiveWorld.ts#L262)
+[Source](../../src/sdk/LiveWorld.ts#L281)
 
 ```typescript
 world:string;
@@ -22948,7 +22979,7 @@ world:string;
 
 Session identifier, changed on restart.
 
-[Source](../../src/sdk/LiveWorld.ts#L264)
+[Source](../../src/sdk/LiveWorld.ts#L283)
 
 ```typescript
 epoch:string;
@@ -22958,7 +22989,7 @@ epoch:string;
 
 Last processed event, zero for an empty log.
 
-[Source](../../src/sdk/LiveWorld.ts#L266)
+[Source](../../src/sdk/LiveWorld.ts#L285)
 
 ```typescript
 id:number;
@@ -22968,7 +22999,7 @@ id:number;
 
 Event replay and filtering configuration.
 
-[Source](../../src/sdk/LiveWorld.ts#L270)
+[Source](../../src/sdk/LiveWorld.ts#L289)
 
 ```typescript
 export interface ActivityOptions extends Pick<LiveOptions,'starmadeDir'|'worldName'|'intervalMs'|'staleMs'> {
@@ -22978,7 +23009,7 @@ export interface ActivityOptions extends Pick<LiveOptions,'starmadeDir'|'worldNa
 
 Resume immediately after this checkpoint. Omit to receive all retained events.
 
-[Source](../../src/sdk/LiveWorld.ts#L272)
+[Source](../../src/sdk/LiveWorld.ts#L291)
 
 ```typescript
 after?:ActivityCursor;
@@ -22988,7 +23019,7 @@ after?:ActivityCursor;
 
 Exact topic allowlist. Omit to subscribe to all topics.
 
-[Source](../../src/sdk/LiveWorld.ts#L274)
+[Source](../../src/sdk/LiveWorld.ts#L293)
 
 ```typescript
 topics?:readonly string[];
@@ -22998,7 +23029,7 @@ topics?:readonly string[];
 
 A reset requires reconciliation. A gap means the producer is currently unavailable.
 
-[Source](../../src/sdk/LiveWorld.ts#L278)
+[Source](../../src/sdk/LiveWorld.ts#L297)
 
 ```typescript
 export type ActivityBatch =
@@ -23008,7 +23039,7 @@ export type ActivityBatch =
 
 Replay the retained window and continue following callbacks, including short-lived events.
 
-[Source](../../src/sdk/LiveWorld.ts#L283)
+[Source](../../src/sdk/LiveWorld.ts#L302)
 
 ```typescript
 export async function watchServerEvents(options:ActivityOptions,listener:(batch:ActivityBatch)=>void|Promise<void>):Promise<ChangeSubscription>
@@ -23018,7 +23049,7 @@ export async function watchServerEvents(options:ActivityOptions,listener:(batch:
 
 One saved chunk, scoped to a single world and mod session.
 
-[Source](../../src/sdk/LiveWorld.ts#L310)
+[Source](../../src/sdk/LiveWorld.ts#L329)
 
 ```typescript
 export interface ArchivedActivity {
@@ -23028,7 +23059,7 @@ export interface ArchivedActivity {
 
 Ordered events strictly after the requested checkpoint.
 
-[Source](../../src/sdk/LiveWorld.ts#L312)
+[Source](../../src/sdk/LiveWorld.ts#L331)
 
 ```typescript
 events:readonly ServerActivity[];
@@ -23038,7 +23069,7 @@ events:readonly ServerActivity[];
 
 Event IDs absent between the previous checkpoint and this batch.
 
-[Source](../../src/sdk/LiveWorld.ts#L314)
+[Source](../../src/sdk/LiveWorld.ts#L333)
 
 ```typescript
 missing:number;
@@ -23048,7 +23079,7 @@ missing:number;
 
 Producer queue evictions reported for the whole chunk. May overlap missing.
 
-[Source](../../src/sdk/LiveWorld.ts#L316)
+[Source](../../src/sdk/LiveWorld.ts#L335)
 
 ```typescript
 dropped:number;
@@ -23058,7 +23089,7 @@ dropped:number;
 
 Last event ID in the chunk, suitable for resuming this epoch.
 
-[Source](../../src/sdk/LiveWorld.ts#L318)
+[Source](../../src/sdk/LiveWorld.ts#L337)
 
 ```typescript
 end:number;
@@ -23068,7 +23099,7 @@ end:number;
 
 Replay complete local chunks present at enumeration time, one at a time in ID order.
 
-[Source](../../src/sdk/LiveWorld.ts#L322)
+[Source](../../src/sdk/LiveWorld.ts#L341)
 
 ```typescript
 export async function* replayServerEvents({starmadeDir,worldName,epoch,after=0}:

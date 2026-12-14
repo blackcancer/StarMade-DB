@@ -32,10 +32,20 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).sp
 const rejected = tracked.filter(path => gamePaths.test(path) || gameFiles.test(path) ||
     (/\.java$/i.test(path) && !javaSources.has(path)));
 assert.deepEqual(rejected, [], 'Proprietary paths, game files and unexpected Java sources in Git');
+// Only these complete import lines may reference the locally supplied game API.
+const commonTypes = ['controller.Ship', 'controller.SegmentController', 'data.player.PlayerState'];
+const gameImports = new Map([
+    ['mod/Signals.java', [...commonTypes, 'controller.elements.jumpdrive.JumpDriveElementManager']],
+    ['mod/VerifySignals.java', [...commonTypes, 'controller.rails.RailRelation', 'data.SegmentPiece']]
+]);
 for (const path of javaSources) {
     assert.ok(tracked.includes(path), `Expected repository-owned Java source ${path}`);
     const source = readFileSync(path, 'utf8');
-    assert.doesNotMatch(source, /(?:\borg\.schema\.|\bcom\.bulletphysics\.|\b(?:CFR|JD-Core|FernFlower)\b)/i,
+    const allowed = new Set((gameImports.get(path) ?? []).map(type => `import org.schema.game.common.${type};`));
+    const body = source.split(/\r?\n/).filter(line => !allowed.has(line)).join('\n');
+    if (gameImports.has(path)) assert.deepEqual(body.match(/^\s*package\s+[^;]+;/gm)?.map(line => line.trim()),
+        ['package net.initsysrev.db;'], 'Unexpected companion package');
+    assert.doesNotMatch(body, /(?:\borg\.schema\.|\bcom\.bulletphysics\.|\b(?:CFR|JD-Core|FernFlower)\b)/i,
         `Possible game source in ${path}`);
 }
 

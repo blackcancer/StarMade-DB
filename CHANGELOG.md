@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] – 2026-12-14
+
+### Added
+
+- Signals 0.4.0 resolves pilot and passenger root ships in the private live feed.
+  SDK 2.5.0 exposes the optional carrier and nullable nominal jump distance.
+
 ## [2.4.0] – 2026-12-14
 
 ### Added

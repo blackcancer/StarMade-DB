@@ -13,6 +13,16 @@ additional regressions uncovered while extending the tests. The
 Java sources as references. The Java sources were consulted locally and
 remain private.
 
+## Player carrier verification (2026-12-14, 2.5.0)
+
+The isolated Signals 0.4.0 harness uses StarMade 0.304.7 classes and mocked
+players. It covers piloting, gravity, mixed rail and legacy links, cycles,
+unloaded structures, sector changes, reactor and legacy ranges, failure and
+recovery. A separate Node process checks the emitted player row. JaCoCo
+recorded 484 lines and 250 branches across four classes with zero misses.
+SDK fixtures cover legacy frames, changes, exit, malformed frames and
+recovery. This test does not exercise a live player on the production server.
+
 ## Ship stealth verification (2026-12-14, 2.4.0)
 
 Companion 0.3.0 ran on an isolated StarMade 0.304.7 dedicated server

@@ -22,6 +22,17 @@ export interface ShipStealthStatus {
     readonly sourceEntityId:string|null;
 }
 
+/**
+ * Private observation of a player's root ship at the frame timestamp.
+ * Older companions omit carrier. Null means no ship could be confirmed.
+ */
+export interface PlayerCarrier {
+    /** Nonnegative ship database ID in the current world, without precision loss. */
+    readonly id:string;
+    /** Nominal jump distance in sectors. Null means unknown. Zero is a measured value. */
+    readonly sectors:number|null;
+}
+
 /** Exact decimal database identifier within the specified row kind. */
 interface Identity {
     /** Scoped by world and kind. */
@@ -32,7 +43,7 @@ interface Identity {
 export type LiveRow = Identity & (
     | {kind:'server';id:'0';heapUsed:number;heapCommitted:number;heapMax:number;uptimeMs:number;sampleIntervalMs:number;shutdownSeconds:number}
     | {kind:'entity';sector:LiveVector;position:LiveVector;faction:number;entityType:number;runtimeId:number;uid:string;docked:boolean;status:{blocks:number;overheating:boolean;hp?:string;maxHp?:string;stealth?:ShipStealthStatus}}
-    | {kind:'player';sector:LiveVector;faction:number;health:number;credits:string;kills:number;deaths:number;ping:number;access?:{admin:boolean;creative:boolean;godMode:boolean;rank:number;permissions:string};inventory?:Readonly<Record<string,string>>}
+    | {kind:'player';carrier?:PlayerCarrier|null;sector:LiveVector;faction:number;health:number;credits:string;kills:number;deaths:number;ping:number;access?:{admin:boolean;creative:boolean;godMode:boolean;rank:number;permissions:string};inventory?:Readonly<Record<string,string>>}
     | {kind:'sector';sector:LiveVector;active:boolean;protection:number}
     | {kind:'fleet';members:readonly string[];command:string|null;target:LiveVector|null}
     | {kind:'faction';sector:LiveVector;memberCount:number;homeId:string;npc:boolean;open:boolean;roles?:readonly string[]}
@@ -101,6 +112,14 @@ function vector(value:unknown,component:(n:number)=>boolean){
     return Array.isArray(value) && value.length===3 && value.every(component);
 }
 
+/** Accept legacy rows and unresolved carriers while enforcing Java long and int bounds. */
+function validCarrier(value:any):boolean {
+    return value===undefined || value===null ||
+        (typeof value.id==='string' && /^(?:0|[1-9]\d{0,18})$/.test(value.id) &&
+        BigInt(value.id)<=9223372036854775807n &&
+        (value.sectors===null || (Number.isInteger(value.sectors) && value.sectors>=0 && value.sectors<=2147483647)));
+}
+
 /** Older producers omit the field. Never coerce unknown observations to false. */
 function validStealth(value:any):boolean {
     return value===undefined || (value!==null &&
@@ -119,7 +138,7 @@ function validRow(row:any):row is LiveRow {
     if(!vector(row.sector,Number.isSafeInteger)) return false;
     switch(row.kind){
         case 'sector': return typeof row.active==='boolean' && Number.isSafeInteger(row.protection);
-        case 'player': return Number.isSafeInteger(row.faction) && Number.isFinite(row.health) && identifier(row.credits) &&
+        case 'player': return validCarrier(row.carrier) && Number.isSafeInteger(row.faction) && Number.isFinite(row.health) && identifier(row.credits) &&
             [row.kills,row.deaths,row.ping].every(Number.isSafeInteger) &&
             (row.access===undefined || (Number.isSafeInteger(row.access?.rank) && identifier(row.access.permissions) &&
                 [row.access.admin,row.access.creative,row.access.godMode].every(flag=>typeof flag==='boolean'))) &&

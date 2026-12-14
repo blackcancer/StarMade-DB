@@ -1,5 +1,11 @@
 package net.initsysrev.db;
 
+import org.schema.game.common.controller.Ship;
+import org.schema.game.common.controller.SegmentController;
+import org.schema.game.common.controller.rails.RailRelation;
+import org.schema.game.common.data.SegmentPiece;
+import org.schema.game.common.data.player.PlayerState;
+
 import api.listener.events.Event;
 import api.listener.events.controller.fleet.FleetCacheEvent;
 import api.listener.events.entity.SegmentControllerChangeFactionEvent;
@@ -158,6 +164,73 @@ public final class VerifySignals {
         System.clearProperty("starmadedb.industry");
     }
 
+    /** Exercise mixed docking, gravity, disconnected equipment and recovery on real game types. */
+    private static void verifyCarrier(PlayerState player) throws Exception {
+        var root=mock(Ship.class,RETURNS_DEEP_STUBS);
+        var shuttle=mock(Ship.class,RETURNS_DEEP_STUBS);
+        var station=mock(SegmentController.class,RETURNS_DEEP_STUBS);
+        for(var part:List.of(root,shuttle,station)){
+            field(part,"railController",mock(part.getClass().getField("railController").getType()));
+            when(part.getSectorId()).thenReturn(4);
+            when(part.isFullyLoaded()).thenReturn(true);
+        }
+        when(player.getCurrentSectorId()).thenReturn(4);
+        when(player.getFirstControlledTransformableWOExc()).thenReturn(station);
+        assert Signals.carrier(player)==null;
+        var legacy=station.getDockingController();
+        when(legacy.isDocked()).thenReturn(true);
+        var link=legacy.getDockedOn();
+        field(link,"to",mock(link.getClass().getField("to").getType(),RETURNS_DEEP_STUBS));
+        when(link.to.getSegment().getSegmentController()).thenReturn(root);
+        var rail=mock(RailRelation.class);
+        field(rail,"rail",mock(SegmentPiece.class));
+        shuttle.railController.previous=rail;
+        when(rail.rail.getSegmentController()).thenReturn(station);
+        when(player.getFirstControlledTransformableWOExc()).thenReturn(null);
+        var gravity=player.getAssingedPlayerCharacter().getGravity();
+        when(gravity.isGravityOn()).thenReturn(true);
+        gravity.source=shuttle;
+        when(root.getDbId()).thenReturn(9007199254740993L);
+        when(root.isUsingPowerReactors()).thenReturn(true);
+        when(root.getManagerContainer().getJumpAddOn().getDistance()).thenReturn(27,-1)
+            .thenThrow(new IllegalStateException()).thenReturn(27);
+        assert Signals.carrier(player)==null;
+        when(shuttle.railController.isDockedAndExecuted()).thenReturn(true);
+        var expected=Map.of("id","9007199254740993","sectors",27);
+        assert expected.equals(Signals.carrier(player));
+        var unknown=new java.util.HashMap<String,Object>(expected);
+        unknown.put("sectors",null);
+        assert unknown.equals(Signals.carrier(player));
+        assert unknown.equals(Signals.carrier(player));
+        assert expected.equals(Signals.carrier(player));
+        when(root.isUsingPowerReactors()).thenReturn(false);
+        when(root.getManagerContainer().getJumpDrive().getCollectionManagers().isEmpty()).thenReturn(true,false);
+        assert Signals.carrier(player).get("sectors").equals(0);
+        assert (int)Signals.carrier(player).get("sectors")>0;
+        when(root.isUsingPowerReactors()).thenReturn(true);
+        when(link.to.getSegment().getSegmentController()).thenReturn(shuttle,root);
+        assert Signals.carrier(player)==null;
+        when(station.isFullyLoaded()).thenReturn(false,true);
+        assert Signals.carrier(player)==null;
+        when(rail.rail.getSegmentController()).thenReturn(null,station);
+        assert Signals.carrier(player)==null;
+        when(root.getSectorId()).thenReturn(2,4);
+        assert Signals.carrier(player)==null;
+        when(root.getDbId()).thenReturn(-1L,9007199254740993L);
+        assert Signals.carrier(player)==null;
+        gravity.source=null;
+        assert Signals.carrier(player)==null;
+        when(gravity.isGravityOn()).thenReturn(false);
+        assert Signals.carrier(player)==null;
+        when(player.getAssingedPlayerCharacter()).thenReturn(null);
+        assert Signals.carrier(player)==null;
+        when(player.getFirstControlledTransformableWOExc()).thenThrow(new IllegalStateException()).thenReturn(root);
+        assert Signals.carrier(player)==null;
+        when(player.getCurrentSectorId()).thenReturn(-1,4);
+        assert Signals.carrier(player)==null;
+        assert expected.equals(Signals.carrier(player));
+    }
+
     /** Create a detached real API fixture, including final fields on server containers. */
     private static void field(Object target,String name,Object value) throws Exception {
         var f=target.getClass().getField(name);
@@ -196,6 +269,7 @@ public final class VerifySignals {
         var universe=server.getUniverse();
         var sector=universe.getSector(4);
         var player=server.getPlayerStatesByName().get("fixture");
+        verifyCarrier(player);
         var point=player.getCurrentSector();
         point.x=7;
         point.y=-2;

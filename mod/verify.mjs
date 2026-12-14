@@ -36,6 +36,7 @@ if(process.argv[2]==='live'){
     assert.deepEqual(view.rows[4].roles,['9007199254740993']);
     assert.ok(view.rows[5].heapUsed>0 && view.rows[5].uptimeMs>0);
     assert.ok(view.rows[5].sampleIntervalMs>=0);
+    assert.deepEqual(view.rows[2].carrier,{id:'9007199254740993',sectors:27});
     assert.deepEqual(view.rows[1].status.stealth,{jam:true,cloak:true,remainingMs:null,inherited:false,sourceEntityId:view.rows[1].id});
     const guide=await readFile(new URL('../docs/SDK.md', import.meta.url),'utf8');
     const catalog=guide.split('### Server event catalog')[1].split('\n## ')[0];
